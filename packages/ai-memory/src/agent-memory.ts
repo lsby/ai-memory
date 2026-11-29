@@ -424,7 +424,7 @@ export class 带记忆的智能体 extends 持久化会话智能体 {
   }
 
   public override async 对话<T extends z.ZodType>(选项: 带记忆的对话选项<T>): Promise<回合结果<T>> {
-    return await super.对话(确定对话事件组(选项))
+    return await super.对话(确定对话事件组(this.校验纯文字选项(选项)))
   }
 
   protected override async 准备对话<T extends z.ZodType>(选项: 带事件组的对话选项<T>): Promise<void> {
@@ -432,11 +432,11 @@ export class 带记忆的智能体 extends 持久化会话智能体 {
   }
 
   public override async 推演<T extends z.ZodType>(选项: 带记忆的对话选项<T>): Promise<回合结果<T>> {
-    return await super.推演(选项)
+    return await super.推演(this.校验纯文字选项(选项))
   }
 
   public override async 执行回合<T extends z.ZodType>(选项: 带记忆的解决问题选项<T>): Promise<回合结果<T>> {
-    return await super.执行回合(选项)
+    return await super.执行回合(this.校验纯文字选项(选项))
   }
 
   protected override async 执行解决问题<T extends z.ZodType>(
@@ -478,13 +478,13 @@ export class 带记忆的智能体 extends 持久化会话智能体 {
   }
 
   public async 私有反思<T extends z.ZodType>(选项: 带记忆的对话选项<T>): Promise<回合结果<T>> {
-    let 新选项 = { ...选项, 标题: '私有反思', 命令: this.模型语言包.私有反思(选项.命令) }
+    let 新选项 = { ...选项, 标题: '私有反思', 命令: this.模型语言包.私有反思(this.校验纯文字选项(选项).命令) }
     return await this.执行不追加历史的对话(新选项)
   }
 
   /** 将反思过程作为一轮正常对话写入会话历史。 */
   public async 会话反思<T extends z.ZodType>(选项: 带记忆的对话选项<T>): Promise<回合结果<T>> {
-    let 新选项 = { ...选项, 标题: '会话反思', 命令: this.模型语言包.会话反思(选项.命令) }
+    let 新选项 = { ...选项, 标题: '会话反思', 命令: this.模型语言包.会话反思(this.校验纯文字选项(选项).命令) }
     return await this.对话(新选项)
   }
 

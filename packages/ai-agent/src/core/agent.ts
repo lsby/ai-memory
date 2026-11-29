@@ -7,6 +7,7 @@ import { 插入本轮临时消息, 构建当前时间注入, 追加注入消息�
 import { 前缀是否一致, 构造前缀已变结果, 计算前缀指纹 } from '../message/prefix'
 import { 追加系统纠正消息 } from '../message/system-correction'
 import { 从文本提取工具调用, 从文本提取结果 } from '../message/text-fallback'
+import { 用户内容是否为空 } from '../message/user-content'
 import { 中文模型语言包, type 模型语言包 } from '../model-language'
 import type {
   REPL选项,
@@ -275,7 +276,7 @@ export class 智能体 {
     // 本轮追加顺序: 记忆状态 -> 召回 -> 调用方注入(按传入顺序) -> 当前时间 -> 用户命令
     追加注入消息到列表(消息列表, [...(选项.内部注入消息 ?? []), ...(选项.追加注入消息 ?? [])])
 
-    if (选项.命令 !== '') {
+    if (用户内容是否为空(选项.命令) === false) {
       if (选项.当前时间 !== undefined) {
         消息列表.push({
           role: 'user',

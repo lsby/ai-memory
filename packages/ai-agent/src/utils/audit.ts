@@ -2,11 +2,26 @@ import { randomUUID } from 'node:crypto'
 import type OpenAI from 'openai'
 import { 工具调用引导前缀 } from '../constants'
 import { 转换为模型消息 } from '../message/message-serialization'
+import { 图片字数占位文本 } from '../message/user-content'
 import type { 智能体消息类型, 模型审计汇总, 模型用量, 模型请求审计记录, 累积工具调用 } from '../types'
 
 /** 按 Unicode 码点计数，中英文和 emoji 都各算一个字符。 */
 export function 统计字符数(文本: string): number {
   return Array.from(文本).length
+}
+
+/**
+ * 统计字数用的消息副本: 用户消息里的图片片段只留固定短占位文本, 不带 base64 原文,
+ * 否则一张图就会把"发出字符数"撑到几十万, 审计数字失去意义。
+ */
+function 转换为统计用消息(消息: 智能体消息类型): OpenAI.Chat.Completions.ChatCompletionMessageParam {
+  if (消息.role !== 'user' || typeof 消息.content === 'string') return 转换为模型消息(消息)
+  return 转换为模型消息({
+    ...消息,
+    content: 消息.content.map((片段) =>
+      片段.type === 'image_url' ? { type: 'image_url' as const, image_url: { url: 图片字数占位文本 } } : 片段,
+    ),
+  })
 }
 
 export function 统计模型输入字符数(
@@ -21,7 +36,7 @@ export function 统计模型输入字符数(
   }
   let 实际工具列表 = 是否支持函数调用 === false ? [] : 工具列表
   let 请求载荷 = {
-    messages: 实际消息列表.map(转换为模型消息),
+    messages: 实际消息列表.map(转换为统计用消息),
     ...(实际工具列表.length > 0 ? { tools: 实际工具列表 } : {}),
   }
   return 统计字符数(JSON.stringify(请求载荷))

@@ -72,10 +72,7 @@ export let 记忆行变更表Schema = z.object({
 })
 export type 记忆行变更表 = z.infer<typeof 记忆行变更表Schema>
 
-export type 系统版本表 = {
-  id: number
-  内核架构版本: number
-}
+export type 系统版本表 = { id: number; 内核架构版本: number }
 
 export type 记忆指针表 = {
   id: number
@@ -397,7 +394,8 @@ export type 内部带记忆的智能体配置 = Omit<智能体选项, '模型语
     遗忘豁免: (记忆: 公开记忆) => boolean
   } & ({ 博闻强记模式: true; 博闻强记消息搜索数量: number } | { 博闻强记模式: false; 博闻强记消息搜索数量?: undefined })
 
-export type 带记忆的解决问题选项<T extends z.ZodType> = 解决问题选项<T> & {
+export type 带记忆的解决问题选项<T extends z.ZodType> = Omit<解决问题选项<T>, '命令'> & {
+  命令: string // 记忆库这一版只支持纯文字, 不支持多段内容(图片); 运行时传入数组会直接报错
   标题?: string | undefined
   是否自动召回?: boolean | undefined
   /** 自定义自动记忆召回所使用的查询文本。如果不传，默认使用 选项.命令。 */

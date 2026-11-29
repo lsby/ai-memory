@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as readline from 'node:readline/promises'
 import type { z } from 'zod'
+import { 提取用户内容文字, 用户内容转为展示文字 } from '../message/user-content'
 import type { REPL选项, 智能体事件, 智能体消息类型, 调试拦截钩子 } from '../types'
 import type { 智能体 } from './agent'
 
@@ -48,6 +49,10 @@ export async function 开启交互调试<T extends z.ZodType>(智能体实例: �
           parts.push(`[调用工具: ${msg.tool_calls.map((t) => t.function.name).join(', ')}]`)
         }
         contentStr = parts.length > 0 ? parts.join(' ') : '<无文本内容>'
+      } else if (msg.role === 'user') {
+        // 多段内容里的图片只显示占位文字, 不打印 base64
+        contentStr = 用户内容转为展示文字(msg.content)
+        if (contentStr === '') contentStr = '<无文本内容>'
       } else {
         if (msg.content === null) {
           contentStr = '<无文本内容>'
@@ -218,7 +223,7 @@ export async function 开启交互调试<T extends z.ZodType>(智能体实例: �
 
   try {
     while (true) {
-      let 命令文本 = 选项.命令.trim()
+      let 命令文本 = 提取用户内容文字(选项.命令).trim()
       if (命令文本 === '/exit') {
         break
       }
