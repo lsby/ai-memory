@@ -324,7 +324,11 @@ describe('追加注入消息', () => {
     })
 
     let 注入内容 = (消息列表: 智能体消息类型[]): string[] =>
-      消息列表.flatMap((消息) => (消息.role === 'user' && 消息.isSystemInjection === true ? [消息.content] : []))
+      消息列表.flatMap((消息) =>
+        消息.role === 'user' && 消息.isSystemInjection === true && typeof 消息.content === 'string'
+          ? [消息.content]
+          : [],
+      )
     expect(注入内容(第一轮.新增上下文).slice(0, 3)).toEqual(['资料 A', '其他 A', expect.stringContaining('[当前时间')])
     let 第一轮用户 = 第一轮.新增上下文.filter((消息) => 消息.role === 'user').map((消息) => 消息.content)
     expect(第一轮用户[0]).toBe('资料 A')

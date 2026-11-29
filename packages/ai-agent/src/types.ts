@@ -29,10 +29,30 @@ export let 智能体开发者消息Schema = z
   .passthrough()
 export type 智能体开发者消息 = z.infer<typeof 智能体开发者消息Schema>
 
+/** 用户消息里的文字片段, 形态同 OpenAI 的 text 内容片段 */
+export let 智能体文字内容片段Schema = z.object({ type: z.literal('text'), text: z.string() }).passthrough()
+export type 智能体文字内容片段 = z.infer<typeof 智能体文字内容片段Schema>
+
+/** 用户消息里的图片片段, 形态同 OpenAI 的 image_url 内容片段; url 可以是网址或 data: URI */
+export let 智能体图片内容片段Schema = z
+  .object({
+    type: z.literal('image_url'),
+    image_url: z.object({ url: z.string(), detail: z.enum(['auto', 'low', 'high']).optional() }).passthrough(),
+  })
+  .passthrough()
+export type 智能体图片内容片段 = z.infer<typeof 智能体图片内容片段Schema>
+
+export let 智能体用户内容片段Schema = z.union([智能体文字内容片段Schema, 智能体图片内容片段Schema])
+export type 智能体用户内容片段 = z.infer<typeof 智能体用户内容片段Schema>
+
+/** 用户消息的内容: 纯文字, 或多段内容(文字+图片)。只有用户消息支持多段内容 */
+export let 智能体用户消息内容Schema = z.union([z.string(), z.array(智能体用户内容片段Schema)])
+export type 智能体用户消息内容 = z.infer<typeof 智能体用户消息内容Schema>
+
 export let 智能体用户消息Schema = z
   .object({
     role: z.literal('user'),
-    content: z.string(),
+    content: 智能体用户消息内容Schema,
     name: z.string().optional(),
     isSystemCorrection: z.boolean().optional(),
     isSystemInjection: z.boolean().optional(),
@@ -343,7 +363,8 @@ export type 追加注入消息 = { 类型: string; 内容: string }
 export type 内部注入消息 = 追加注入消息 & { 指纹?: string; 总是追加?: boolean }
 
 export type 解决问题选项<T extends z.ZodType> = {
-  命令: string
+  /** 本轮用户命令: 纯文字, 或多段内容(文字+图片)。空字符串和空数组都表示没有命令 */
+  命令: 智能体用户消息内容
   预期结果Schema: T
   预期结果描述: string
   回调: 智能体回调

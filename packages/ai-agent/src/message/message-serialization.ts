@@ -1,5 +1,5 @@
 import type OpenAI from 'openai'
-import type { 智能体消息类型 } from '../types'
+import type { 智能体消息类型, 智能体用户消息内容 } from '../types'
 
 /** 库内部用于治理会话的字段, 不发给模型商 */
 let 内部字段集合 = new Set([
@@ -38,6 +38,25 @@ function 规范化工具调用(调用: object): Record<string, unknown> {
   })
 }
 
+/** 用户内容转成 openai 的 content: 字符串原样; 多段内容只保留 OpenAI 认识的字段, 顺序不变 */
+function 转换用户内容(内容: 智能体用户消息内容): string | OpenAI.Chat.Completions.ChatCompletionContentPart[] {
+  if (typeof 内容 === 'string') return 内容
+  return 内容.map((片段): OpenAI.Chat.Completions.ChatCompletionContentPart => {
+    switch (片段.type) {
+      case 'text':
+        return { type: 'text', text: 片段.text }
+      case 'image_url':
+        return {
+          type: 'image_url',
+          image_url: {
+            url: 片段.image_url.url,
+            ...(片段.image_url.detail !== undefined ? { detail: 片段.image_url.detail } : {}),
+          },
+        }
+    }
+  })
+}
+
 export function 转换为模型消息(消息: 智能体消息类型): OpenAI.Chat.Completions.ChatCompletionMessageParam {
   switch (消息.role) {
     case 'system':
@@ -45,7 +64,7 @@ export function 转换为模型消息(消息: 智能体消息类型): OpenAI.Cha
     case 'developer':
       return { ...规范化对象(消息, ['role', 'content', 'name']), role: 'developer', content: 消息.content }
     case 'user':
-      return { ...规范化对象(消息, ['role', 'content', 'name']), role: 'user', content: 消息.content }
+      return { ...规范化对象(消息, ['role', 'content', 'name']), role: 'user', content: 转换用户内容(消息.content) }
     case 'assistant':
       return {
         ...规范化对象(消息, ['role', 'content', 'name', 'tool_calls', 'function_call'], {

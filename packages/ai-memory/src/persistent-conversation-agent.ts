@@ -3,6 +3,7 @@ import { 智能体 } from '@lsby/ai-agent'
 import type { 模型语言包 } from './model-language'
 import { 执行压缩当前会话 } from './operations/conversation-compression'
 import { 会话控制器 } from './operations/conversation-controller'
+import { 校验历史只含文字, 校验命令是纯文字 } from './plain-text-guard'
 import type { 公开会话, 公开消息, 创建派生会话选项, 压缩当前会话选项, 查询会话列表选项 } from './types'
 
 /** 为拥有 PGlite 存储的智能体提供公共会话 API，具体存储生命周期由子类负责。 */
@@ -12,6 +13,13 @@ export abstract class 持久化会话智能体 extends 智能体 {
 
   public constructor(选项: Omit<智能体选项, '模型语言包'> & { 模型语言包: 模型语言包 }) {
     super(选项)
+  }
+
+  /** 公开入口统一校验: 命令必须是字符串, 传入的消息历史里不能有多段内容的用户消息; 原样返回选项 */
+  protected 校验纯文字选项<O extends { 命令: unknown; 消息历史?: readonly 智能体消息类型[] | undefined }>(选项: O): O {
+    校验命令是纯文字(选项.命令)
+    校验历史只含文字(选项.消息历史)
+    return 选项
   }
 
   protected 初始化会话控制器(控制器: 会话控制器, 博闻强记消息搜索数量?: number): void {
@@ -42,6 +50,7 @@ export abstract class 持久化会话智能体 extends 智能体 {
   }
 
   public override 载入对话历史(消息历史: 智能体消息类型[], 会话标识?: string): void {
+    校验历史只含文字(消息历史)
     super.载入对话历史(消息历史, 会话标识)
     this.会话控制器().重置()
   }
