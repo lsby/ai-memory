@@ -5,9 +5,12 @@ import { z } from 'zod'
 import { 使用共享PGlite } from '../../helpers/shared-pglite-fixture'
 import { 创建带向量的PGlite, 等待 } from '../../helpers/shared-storage-helper'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 type 摘要请求 = (请求体: Record<string, unknown>, 选项?: { signal?: AbortSignal }) => Promise<unknown>
 
@@ -41,9 +44,9 @@ describe('自动压缩遥测、超时与冷却', () => {
   let 实例: 带记忆的智能体 | undefined
 
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
-    流式请求AI模拟.mockImplementation(async (): Promise<{ 完整文本: string; 工具调用列表: []; 已中断: false }> => {
-      return { 完整文本: `{"轮次":${String(流式请求AI模拟.mock.calls.length)}}`, 工具调用列表: [], 已中断: false }
+    流式请求模拟.mockReset()
+    流式请求模拟.mockImplementation(async (): Promise<{ 完整文本: string; 工具调用列表: []; 已中断: false }> => {
+      return { 完整文本: `{"轮次":${String(流式请求模拟.mock.calls.length)}}`, 工具调用列表: [], 已中断: false }
     })
   })
 
@@ -163,7 +166,7 @@ describe('自动压缩遥测、超时与冷却', () => {
     let 结果 = await 智能体.对话(对话选项('第二轮', 挂起.客户端, { 事件组id: '事件组-中断', 中断信号: 控制器.signal }))
 
     expect(结果.结束原因).toBe('中断')
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(1)
+    expect(流式请求模拟).toHaveBeenCalledTimes(1)
     let 日志列表 = await 读取事件组(智能体, '事件组-中断')
     let 异常 = 日志列表.find((日志) => 日志.事件类型 === '流程异常' && 日志内容(日志)['入口'] === '自动压缩')
     expect(日志内容(异常)).toMatchObject({ 原因: '中断' })

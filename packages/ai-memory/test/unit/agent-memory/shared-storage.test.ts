@@ -11,9 +11,12 @@ import {
   type 假向量请求记录,
 } from '../../helpers/shared-storage-helper'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 function 记忆项(内容: string, 线索: string[] = [内容], 等级: 记忆等级 = 记忆等级.二级): 批量注入记忆项 {
   return { 内容, 线索, 评分: 80, 等级, 创建时间: new Date('2026-01-01T00:00:00.000Z') }
@@ -43,7 +46,7 @@ describe('共用一个 PGlite 的多 schema 并发', { timeout: 90000 }, () => {
 
   beforeEach((): void => {
     pglite = 创建带向量的PGlite()
-    流式请求AI模拟.mockReset()
+    流式请求模拟.mockReset()
   })
 
   afterEach(async (): Promise<void> => {
@@ -53,7 +56,7 @@ describe('共用一个 PGlite 的多 schema 并发', { timeout: 90000 }, () => {
   })
 
   it('多个 schema、多个实例同时读、写、执行对话，数据不串也不卡死', async (): Promise<void> => {
-    流式请求AI模拟.mockImplementation(async (_客户端, _模型, 消息列表: { role: string; content?: unknown }[]) => {
+    流式请求模拟.mockImplementation(async ({ 消息列表 }: { 消息列表: { role: string; content?: unknown }[] }) => {
       let 已有工具结果 = 消息列表.some((消息) => 消息.role === 'tool')
       if (已有工具结果) return { 完整文本: '{"完成":true}', 工具调用列表: [], 已中断: false }
       let 命令消息 = 消息列表.findLast(
@@ -272,7 +275,7 @@ describe('共用一个 PGlite 的多 schema 并发', { timeout: 90000 }, () => {
   it('通过工具调用写记忆时，向量也在事务外先算好', async (): Promise<void> => {
     let 记录: 假向量请求记录[] = []
     let 客户端 = 创建假向量客户端({ 延迟毫秒: () => 100, 探测句柄: pglite, 记录 })
-    流式请求AI模拟.mockImplementation(async (_客户端, _模型, 消息列表: { role: string }[]) => {
+    流式请求模拟.mockImplementation(async ({ 消息列表 }: { 消息列表: { role: string }[] }) => {
       if (消息列表.some((消息) => 消息.role === 'tool')) {
         return { 完整文本: '{"完成":true}', 工具调用列表: [], 已中断: false }
       }

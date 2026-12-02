@@ -1,16 +1,9 @@
-import { 智能体工具 } from '@lsby/ai-agent'
+import { 从文本提取工具调用, 从文本提取结果 } from '@lsby/ai-call'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { 从文本提取工具调用, 从文本提取结果 } from '../../../src/message/text-fallback'
 
-describe('文本回退解析', () => {
-  let 加法工具 = 智能体工具.创建({
-    名称: 'add',
-    描述: '计算两个数字之和',
-    参数Schema: z.object({ a: z.number(), b: z.number() }),
-    返回值Schema: z.object({ 结果: z.enum(['成功', '失败']), 值: z.number() }),
-    实现: async ({ a, b }): Promise<{ 结果: '成功'; 值: number }> => ({ 结果: '成功', 值: a + b }),
-  })
+describe('从文本提取', () => {
+  let 已知工具 = new Set(['add'])
 
   it('从 JSON 代码块提取已注册工具并去重', (): void => {
     let 文本 = `请执行以下调用：
@@ -18,7 +11,7 @@ describe('文本回退解析', () => {
 {"function":{"name":"add","arguments":{"a":2,"b":3}}}
 \`\`\``
 
-    let 调用列表 = 从文本提取工具调用(文本, [加法工具])
+    let 调用列表 = 从文本提取工具调用(文本, 已知工具)
 
     expect(调用列表).toEqual([{ id: 'text_extracted_0', 名称: 'add', 参数片段: '{"a":2,"b":3}' }])
   })
@@ -26,7 +19,7 @@ describe('文本回退解析', () => {
   it('提取工具调用时忽略未注册工具', (): void => {
     let 文本 = '{"name":"unknown","arguments":{"value":1}}'
 
-    expect(从文本提取工具调用(文本, [加法工具])).toBeNull()
+    expect(从文本提取工具调用(文本, 已知工具)).toBeNull()
   })
 
   it('从工具调用数组中提取多个调用', (): void => {
@@ -35,7 +28,7 @@ describe('文本回退解析', () => {
   {"function":{"name":"add","arguments":{"a":3,"b":4}}}
 ]`
 
-    expect(从文本提取工具调用(文本, [加法工具])).toEqual([
+    expect(从文本提取工具调用(文本, 已知工具)).toEqual([
       { id: 'text_extracted_0', 名称: 'add', 参数片段: '{"a":1,"b":2}' },
       { id: 'text_extracted_1', 名称: 'add', 参数片段: '{"a":3,"b":4}' },
     ])

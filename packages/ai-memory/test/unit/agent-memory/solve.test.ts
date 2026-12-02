@@ -4,16 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { 使用共享PGlite } from '../../helpers/shared-pglite-fixture'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 describe('带记忆的智能体对话', () => {
   let 夹具 = 使用共享PGlite()
   let 智能体实例: 带记忆的智能体 | undefined
 
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
+    流式请求模拟.mockReset()
   })
 
   afterEach(async (): Promise<void> => {
@@ -37,7 +40,7 @@ describe('带记忆的智能体对话', () => {
     let 记忆 = (await 智能体实例.查询记忆())[0]
     if (记忆 === undefined) throw new Error('未找到已注入的记忆')
 
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [
@@ -65,7 +68,7 @@ describe('带记忆的智能体对话', () => {
     let 已更新记忆 = await 智能体实例.查找记忆(记忆.id)
     expect(结果.结果).toEqual({ 答案: '已完成' })
     expect(已更新记忆?.线索).toEqual(['测试', '新线索'])
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(2)
+    expect(流式请求模拟).toHaveBeenCalledTimes(2)
     let 日志列表 = await 智能体实例.查询交互日志({ 事件组id: 'conversation-group' })
     let 日志类型 = 日志列表.map((日志) => 日志.事件类型)
     expect(日志类型).toEqual(

@@ -7,9 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { 使用共享PGlite } from '../../helpers/shared-pglite-fixture'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 async function 在期限内<T>(任务: Promise<T>, 毫秒: number = 5000): Promise<T> {
   let 定时器: ReturnType<typeof setTimeout> | undefined
@@ -51,7 +54,7 @@ describe('记忆事务边界与隔离', () => {
   let 临时目录列表: string[] = []
 
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
+    流式请求模拟.mockReset()
   })
 
   afterEach(async (): Promise<void> => {
@@ -77,7 +80,7 @@ describe('记忆事务边界与隔离', () => {
 
   it('记忆重组调用模型时不会重新进入同一写队列造成死锁', async (): Promise<void> => {
     let 智能体实例 = await 创建带基础记忆的智能体()
-    流式请求AI模拟.mockResolvedValue({ 完整文本: '{"重组完成":true}', 工具调用列表: [], 已中断: false })
+    流式请求模拟.mockResolvedValue({ 完整文本: '{"重组完成":true}', 工具调用列表: [], 已中断: false })
 
     await 在期限内(
       智能体实例.执行记忆重组({
@@ -87,12 +90,12 @@ describe('记忆事务边界与隔离', () => {
       }),
     )
 
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(1)
+    expect(流式请求模拟).toHaveBeenCalledTimes(1)
   })
 
   it('带模型的定时任务可以完成维护与记忆重组而不死锁', async (): Promise<void> => {
     let 智能体实例 = await 创建带基础记忆的智能体()
-    流式请求AI模拟.mockResolvedValue({ 完整文本: '{"重组完成":true}', 工具调用列表: [], 已中断: false })
+    流式请求模拟.mockResolvedValue({ 完整文本: '{"重组完成":true}', 工具调用列表: [], 已中断: false })
 
     await 在期限内(
       智能体实例.定时任务入口({
@@ -102,7 +105,7 @@ describe('记忆事务边界与隔离', () => {
       }),
     )
 
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(1)
+    expect(流式请求模拟).toHaveBeenCalledTimes(1)
   })
 
   it('模型请求悬停期间数据库写入仍能在独立短事务中完成', async (): Promise<void> => {
@@ -111,13 +114,13 @@ describe('记忆事务边界与隔离', () => {
     let 模型闸门 = new Promise<void>((resolve) => {
       释放模型 = resolve
     })
-    流式请求AI模拟.mockImplementation(async () => {
+    流式请求模拟.mockImplementation(async () => {
       await 模型闸门
       return { 完整文本: '{"完成":true}', 工具调用列表: [], 已中断: false }
     })
 
     let 对话任务 = 智能体实例.对话(创建对话选项('等待模型'))
-    await vi.waitFor(() => expect(流式请求AI模拟).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(流式请求模拟).toHaveBeenCalledTimes(1))
     await 在期限内(
       智能体实例.添加记忆({
         内容: '模型等待期间写入',
@@ -137,7 +140,7 @@ describe('记忆事务边界与隔离', () => {
     let 临时目录 = await mkdtemp(path.join(os.tmpdir(), 'ai-memory-deduction-'))
     临时目录列表.push(临时目录)
     let 智能体实例 = await 创建带基础记忆的智能体({ 模式: '文件', 路径: path.join(临时目录, 'parent') })
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [

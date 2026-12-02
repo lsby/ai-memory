@@ -4,16 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { 使用共享PGlite } from '../../helpers/shared-pglite-fixture'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 describe('记忆工具工作流', () => {
   let 夹具 = 使用共享PGlite()
   let 智能体实例: 带记忆的智能体 | undefined
 
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
+    流式请求模拟.mockReset()
   })
 
   afterEach(async (): Promise<void> => {
@@ -25,7 +28,7 @@ describe('记忆工具工作流', () => {
 
   it('通过模型工具调用写入一级记忆', async (): Promise<void> => {
     智能体实例 = 夹具.新建智能体({ 向量模型: { 类型: '无' }, 二级记忆遗忘分数阈值: 0 })
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [
@@ -68,7 +71,7 @@ describe('记忆工具工作流', () => {
 
   it('模型写工具缺少提交消息时快速失败且不产生记忆提交', async (): Promise<void> => {
     智能体实例 = 夹具.新建智能体({ 向量模型: { 类型: '无' }, 二级记忆遗忘分数阈值: 0 })
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [
@@ -112,7 +115,7 @@ describe('记忆工具工作流', () => {
     let 基线提交id = await 智能体实例.查询当前记忆提交id()
     if (基线提交id === null) throw new Error('未找到待更新记忆的基线提交')
 
-    流式请求AI模拟.mockResolvedValueOnce({ 完整文本: '{"完成":true}', 工具调用列表: [], 已中断: false })
+    流式请求模拟.mockResolvedValueOnce({ 完整文本: '{"完成":true}', 工具调用列表: [], 已中断: false })
     await 智能体实例.对话({
       命令: '建立会话基线',
       预期结果Schema: z.object({ 完成: z.boolean() }),
@@ -125,7 +128,7 @@ describe('记忆工具工作流', () => {
     let 基线上下文消息id = (await 智能体实例.读取当前会话()).当前消息id
     if (基线上下文消息id === null) throw new Error('未找到工具调用前的上下文消息')
 
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [

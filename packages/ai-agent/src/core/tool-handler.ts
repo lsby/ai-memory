@@ -1,9 +1,10 @@
+import type { 累积工具调用 } from '@lsby/ai-call'
 import { jsonrepair } from 'jsonrepair'
 import type { z } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import { 提交结果函数名 } from '../constants'
 import { 中文模型语言包, type 模型语言包 } from '../model-language'
-import type { 智能体回调, 智能体工具, 智能体消息类型, 累积工具调用, 调试拦截钩子 } from '../types'
+import type { 智能体回调, 智能体工具, 智能体消息类型, 调试拦截钩子 } from '../types'
 import { 格式化zod错误 } from '../utils/validator'
 
 export type 工具调用处理结果 =

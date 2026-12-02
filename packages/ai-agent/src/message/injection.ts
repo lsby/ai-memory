@@ -1,7 +1,7 @@
+import { 计算内容指纹 } from '@lsby/ai-call'
 import type { 模型语言包 } from '../model-language'
 import type { 内部注入消息, 智能体消息类型 } from '../types'
 import { 格式化为指定时区时间 } from '../utils/timezone'
-import { 计算内容指纹 } from './prefix'
 
 /**
  * 把注入消息追加到消息列表末尾(按传入顺序)。

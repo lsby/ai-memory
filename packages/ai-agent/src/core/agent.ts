@@ -1,13 +1,22 @@
+import {
+  从文本提取工具调用,
+  从文本提取结果,
+  校验并复制额外请求参数,
+  流式请求,
+  用户内容是否为空,
+  统计模型输入字符数,
+  统计模型输出字符数,
+  计算前缀指纹,
+  type 模型用量,
+} from '@lsby/ai-call'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
-import { 提交结果函数名 } from '../constants'
+import { 提交结果函数名, 智能体内部字段集合 } from '../constants'
 import { 构建openai工具列表, 构建系统工具与格式说明 } from '../message/build-messages'
 import { 插入本轮临时消息, 构建当前时间注入, 追加注入消息到列表 } from '../message/injection'
-import { 前缀是否一致, 构造前缀已变结果, 计算前缀指纹 } from '../message/prefix'
+import { 前缀是否一致, 构造前缀已变结果 } from '../message/prefix'
 import { 追加系统纠正消息 } from '../message/system-correction'
-import { 从文本提取工具调用, 从文本提取结果 } from '../message/text-fallback'
-import { 用户内容是否为空 } from '../message/user-content'
 import { 中文模型语言包, type 模型语言包 } from '../model-language'
 import type {
   REPL选项,
@@ -20,20 +29,17 @@ import type {
   智能体结束原因,
   智能体选项,
   模型审计汇总,
-  模型用量,
   模型请求审计记录,
   解决问题选项,
 } from '../types'
 import { 智能体工具 } from '../types'
-import { 模型审计器, 统计模型输入字符数, 统计模型输出字符数 } from '../utils/audit'
+import { 模型审计器 } from '../utils/audit'
 import { 可中断等待 } from '../utils/delay'
-import { 校验并复制额外请求参数 } from '../utils/extra-request-params'
 import { 复制消息列表, 提取可见消息, 智能体状态Schema } from '../utils/session-state'
 import { 校验工具列表, 校验结果Schema } from '../utils/setup-validation'
 import { 校验时区 } from '../utils/timezone'
 import { 创建模型响应记录器, 创建模型请求回调 } from './model-request-events'
 import { 开启交互调试 as runRepl } from './repl'
-import { 流式请求AI } from './stream-request'
 import { 以文本结果伪造提交并验证, 包装纯文本结果, 执行超轮次回调 } from './text-result-fallback'
 import { 处理工具调用并验证 } from './tool-call-flow'
 
@@ -139,7 +145,7 @@ export class 智能体 {
     )
   }
 
-  /** 仅清空本实例的会话历史，不影响记忆库或工具配置。 */
+  /** 仅清空本实例的会话历史，不影响工具配置和子类的持久化数据。 */
   public 重置对话(): void {
     this.对话历史 = []
     this.审计器.切换会话()
@@ -191,6 +197,11 @@ export class 智能体 {
   }
 
   /** 持久化实现可在每个稳定消息边界同步新增消息；普通智能体保持纯内存行为。 */
+  /** 发给模型前要从消息上剔除的字段; 子类在消息上附加自己的治理字段时, 覆盖此方法并合并父类结果 */
+  protected 消息内部字段(): ReadonlySet<string> {
+    return 智能体内部字段集合
+  }
+
   protected async 同步对话消息(_消息列表: 智能体消息类型[], _执行模式: 智能体执行模式): Promise<void> {}
 
   protected async 恢复持久化对话(): Promise<void> {}
@@ -273,7 +284,7 @@ export class 智能体 {
       用量: 用量列表,
     })
 
-    // 本轮追加顺序: 记忆状态 -> 召回 -> 调用方注入(按传入顺序) -> 当前时间 -> 用户命令
+    // 本轮追加顺序: 子类内部注入 -> 调用方注入(按传入顺序) -> 当前时间 -> 用户命令
     追加注入消息到列表(消息列表, [...(选项.内部注入消息 ?? []), ...(选项.追加注入消息 ?? [])])
 
     if (用户内容是否为空(选项.命令) === false) {
@@ -316,33 +327,58 @@ export class 智能体 {
       }
 
       // 流式请求 AI
-      let 发出字符数 = 统计模型输入字符数(
-        插入本轮临时消息(消息列表, 临时消息插入位置, 选项.本轮临时消息),
-        openai工具列表,
-        选项.是否支持函数调用,
-        选项.是否使用引导前缀,
-      )
+      let 本次请求消息列表 = 插入本轮临时消息(消息列表, 临时消息插入位置, 选项.本轮临时消息)
+      let 发出字符数 = 统计模型输入字符数({
+        消息列表: 本次请求消息列表,
+        工具列表: openai工具列表,
+        是否支持函数调用: 选项.是否支持函数调用,
+        是否使用引导前缀: 选项.是否使用引导前缀,
+        内部字段: this.消息内部字段(),
+      })
       let 本次请求消息起点 = 消息列表.length
       let 模型请求上下文 = { id: randomUUID(), 序号: 总轮次, 前缀id: 前缀指纹 }
+      let 请求标识 = { 模型请求id: 模型请求上下文.id, 模型请求序号: 模型请求上下文.序号, 前缀id: 模型请求上下文.前缀id }
       let 本次模型回调 = 创建模型请求回调(回调, 模型请求上下文)
-      let 流式结果 = await 流式请求AI(
-        选项.openai客户端,
-        选项.模型名称,
-        消息列表,
-        openai工具列表,
-        回调,
-        选项.中断信号,
-        选项.是否支持函数调用,
-        选项.是否使用引导前缀,
-        选项.最大输出token,
-        选项.温度,
-        选项.核采样,
-        选项.存在惩罚,
-        选项.频率惩罚,
-        this.额外请求参数,
-        模型请求上下文,
-        选项.本轮临时消息 !== undefined ? { 插入位置: 临时消息插入位置, 内容列表: 选项.本轮临时消息 } : undefined,
-      )
+      let 流式结果 = await 流式请求({
+        openai客户端: 选项.openai客户端,
+        模型名称: 选项.模型名称,
+        消息列表: 本次请求消息列表,
+        工具列表: openai工具列表,
+        中断信号: 选项.中断信号,
+        是否支持函数调用: 选项.是否支持函数调用,
+        是否使用引导前缀: 选项.是否使用引导前缀,
+        最大输出token: 选项.最大输出token,
+        温度: 选项.温度,
+        核采样: 选项.核采样,
+        存在惩罚: 选项.存在惩罚,
+        频率惩罚: 选项.频率惩罚,
+        额外请求参数: this.额外请求参数,
+        内部字段: this.消息内部字段(),
+        回调: async (事件): Promise<void> => {
+          switch (事件.类型) {
+            case '原始请求配置':
+              await 回调({ 类型: '原始请求配置', 配置: 事件.配置, ...请求标识 })
+              return
+            case '文本片段':
+              await 回调({ 类型: 'AI文本片段', 内容: 事件.内容 })
+              return
+            case '工具调用参数片段':
+              await 回调({ ...事件, ...请求标识 })
+              return
+          }
+        },
+      })
+      try {
+        await 回调({
+          类型: '原始AI返回',
+          完整文本: 流式结果.完整文本,
+          工具调用列表: 流式结果.工具调用列表,
+          当前消息列表: 消息列表,
+          ...请求标识,
+        })
+      } catch (e) {
+        console.error('[Agent Stream] Callback error on 原始AI返回:', e)
+      }
       let 记录模型响应 = 创建模型响应记录器({
         回调,
         上下文: 模型请求上下文,
@@ -350,15 +386,11 @@ export class 智能体 {
         消息起点: 本次请求消息起点,
         读取工具调用数量: (): number => 流式结果.工具调用列表.length,
       })
-      let 本次用量: 模型用量 = {
-        ...(流式结果.输入token数 !== undefined ? { 输入token数: 流式结果.输入token数 } : {}),
-        ...(流式结果.缓存命中token数 !== undefined ? { 缓存命中token数: 流式结果.缓存命中token数 } : {}),
-        ...(流式结果.输出token数 !== undefined ? { 输出token数: 流式结果.输出token数 } : {}),
-      }
+      let 本次用量: 模型用量 = 流式结果.用量
       let 审计记录 = this.审计器.添加记录(
         总轮次 === 1 && 首次请求是否新建对话,
         发出字符数,
-        统计模型输出字符数(流式结果.原始完整文本 ?? 流式结果.完整文本, 流式结果.工具调用列表),
+        统计模型输出字符数(流式结果.原始完整文本, 流式结果.工具调用列表),
         更新当前会话审计状态,
         Object.keys(本次用量).length > 0 ? 本次用量 : undefined,
       )
@@ -414,7 +446,10 @@ export class 智能体 {
 
       // 情况2: AI 没有 tool_calls, 尝试从文本中提取工具调用或结果 (兜底)
       if (流式结果.完整文本.trim() !== '') {
-        let 文本中的工具调用 = 从文本提取工具调用(流式结果.完整文本, 合并工具列表)
+        let 文本中的工具调用 = 从文本提取工具调用(
+          流式结果.完整文本,
+          new Set([提交结果函数名, ...合并工具列表.map((工具) => 工具.名称)]),
+        )
         if (文本中的工具调用 !== null && 文本中的工具调用.length > 0) {
           await 回调({ 类型: '流程信息', 内容: '从文本中提取到工具调用结构, 按工具调用流程处理' })
           let 结果 = await 处理工具调用并验证(

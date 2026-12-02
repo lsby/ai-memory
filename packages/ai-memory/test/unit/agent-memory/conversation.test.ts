@@ -1,13 +1,16 @@
+import { 转换为模型消息, type 流式请求选项, type 消息 } from '@lsby/ai-call'
 import { 带记忆的智能体, 智能体, 记忆等级 } from '@lsby/ai-memory'
 import OpenAI from 'openai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { 转换为模型消息 } from '../../../../ai-agent/src/message/message-serialization'
 import { 使用共享PGlite } from '../../helpers/shared-pglite-fixture'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 type 请求消息 = { role: string; content?: string | null }
 
@@ -18,9 +21,9 @@ describe('实例级对话历史', () => {
 
   beforeEach((): void => {
     请求消息快照 = []
-    流式请求AI模拟.mockReset()
-    流式请求AI模拟.mockImplementation(
-      async (_客户端, _模型, 消息列表): Promise<{ 完整文本: string; 工具调用列表: []; 已中断: false }> => {
+    流式请求模拟.mockReset()
+    流式请求模拟.mockImplementation(
+      async ({ 消息列表 }: { 消息列表: 消息[] }): Promise<{ 完整文本: string; 工具调用列表: []; 已中断: false }> => {
         请求消息快照.push(JSON.parse(JSON.stringify(消息列表)) as 请求消息[])
         return { 完整文本: `{"轮次":${String(请求消息快照.length)}}`, 工具调用列表: [], 已中断: false }
       },
@@ -96,7 +99,8 @@ describe('实例级对话历史', () => {
 
     let 私有反思请求 = 请求消息快照[1]
     let 后续对话请求 = 请求消息快照[2]
-    let 私有反思工具列表 = 流式请求AI模拟.mock.calls[1]?.[3] as Array<{ function: { name: string } }> | undefined
+    let 私有反思工具列表 = (流式请求模拟.mock.calls[1]?.[0] as { 工具列表?: unknown } | undefined)?.工具列表 as
+      Array<{ function: { name: string } }> | undefined
     if (私有反思请求 === undefined || 后续对话请求 === undefined) {
       throw new Error('缺少模型请求快照')
     }
@@ -147,7 +151,8 @@ describe('实例级对话历史', () => {
     await 带记忆实例.对话({ ...创建选项('建立会话'), 是否自动召回: false })
     await 带记忆实例.推演({ ...创建选项('检查记忆'), 是否自动召回: false })
 
-    let 推演工具列表 = 流式请求AI模拟.mock.calls[1]?.[3] as Array<{ function: { name: string } }> | undefined
+    let 推演工具列表 = (流式请求模拟.mock.calls[1]?.[0] as { 工具列表?: unknown } | undefined)?.工具列表 as
+      Array<{ function: { name: string } }> | undefined
     expect(推演工具列表?.map((工具) => 工具.function.name)).not.toContain('add_level_1_memory')
     expect(await 带记忆实例.查询记忆()).toHaveLength(1)
   })
@@ -174,8 +179,8 @@ describe('实例级对话历史', () => {
       { 完整文本: '{"轮次":1}', 工具调用列表: [], 已中断: false },
       { 完整文本: '{"轮次":2}', 工具调用列表: [], 已中断: false },
     ]
-    流式请求AI模拟.mockReset()
-    流式请求AI模拟.mockImplementation(async (_客户端, _模型, 消息列表) => {
+    流式请求模拟.mockReset()
+    流式请求模拟.mockImplementation(async ({ 消息列表 }: { 消息列表: 消息[] }) => {
       请求消息快照.push(JSON.parse(JSON.stringify(消息列表)) as 请求消息[])
       let 响应 = 响应列表.shift()
       if (响应 === undefined) throw new Error('缺少模拟响应')
@@ -199,8 +204,8 @@ describe('实例级对话历史', () => {
     let 第一轮闸门 = new Promise<void>((resolve) => {
       释放第一轮 = resolve
     })
-    流式请求AI模拟.mockReset()
-    流式请求AI模拟.mockImplementation(async (_客户端, _模型, 消息列表) => {
+    流式请求模拟.mockReset()
+    流式请求模拟.mockImplementation(async ({ 消息列表 }: { 消息列表: 消息[] }) => {
       请求消息快照.push(JSON.parse(JSON.stringify(消息列表)) as 请求消息[])
       if (请求消息快照.length === 1) await 第一轮闸门
       return { 完整文本: `{"轮次":${String(请求消息快照.length)}}`, 工具调用列表: [], 已中断: false }
@@ -208,10 +213,10 @@ describe('实例级对话历史', () => {
     let 智能体实例 = new 智能体({ 系统提示词: '固定系统提示词' })
 
     let 第一轮任务 = 智能体实例.对话(创建选项('并发第一轮'))
-    await vi.waitFor(() => expect(流式请求AI模拟).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(流式请求模拟).toHaveBeenCalledTimes(1))
     let 第二轮任务 = 智能体实例.对话(创建选项('并发第二轮'))
     await new Promise<void>((resolve) => setTimeout(resolve, 10))
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(1)
+    expect(流式请求模拟).toHaveBeenCalledTimes(1)
     释放第一轮()
     await Promise.all([第一轮任务, 第二轮任务])
 
@@ -254,7 +259,10 @@ describe('实例级对话历史', () => {
     let 压缩后请求 = 请求消息快照.at(-1)
     if (压缩后请求 === undefined) throw new Error('缺少压缩后请求快照')
     expect(JSON.stringify(压缩后请求)).toContain('此前会话的不可变摘要')
-    let 发给模型的消息 = 带记忆实例.读取对话历史().map(转换为模型消息)
+    let 压缩后请求选项 = 流式请求模拟.mock.calls.at(-1)?.[0] as 流式请求选项 | undefined
+    if (压缩后请求选项 === undefined) throw new Error('缺少压缩后请求选项')
+    let 发给模型的消息 = 压缩后请求选项.消息列表.map((消息) => 转换为模型消息(消息, 压缩后请求选项.内部字段))
+    expect(JSON.stringify(压缩后请求选项.消息列表)).toContain('compressionSourceSessionId')
     expect(JSON.stringify(发给模型的消息)).not.toContain('compressionSourceSessionId')
     expect(JSON.stringify(发给模型的消息)).not.toContain('compressionSourceMessageId')
   })

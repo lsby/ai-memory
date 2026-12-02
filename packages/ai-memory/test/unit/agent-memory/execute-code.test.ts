@@ -3,15 +3,18 @@ import OpenAI from 'openai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 describe('带记忆的智能体的代码执行能力', () => {
   let 智能体实例: 带记忆的智能体 | undefined
 
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
+    流式请求模拟.mockReset()
   })
 
   afterEach(async (): Promise<void> => {
@@ -23,7 +26,7 @@ describe('带记忆的智能体的代码执行能力', () => {
 
   async function 通过公开接口执行代码(代码: string): Promise<string> {
     智能体实例 = new 带记忆的智能体({ 向量模型: { 类型: '无' } })
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [{ id: 'execute_code', 名称: 'execute_code', 参数片段: JSON.stringify({ 代码 }) }],

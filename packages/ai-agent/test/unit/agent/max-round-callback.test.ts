@@ -3,9 +3,12 @@ import OpenAI from 'openai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 let 结果Schema = z.object({ 答案: z.number() })
 type 回调函数 = (参数: 超轮次回调参数) => Promise<Record<string, unknown> | null>
@@ -20,8 +23,8 @@ describe('超出最大轮次时的超轮次回调', () => {
   })
 
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
-    流式请求AI模拟.mockResolvedValue({
+    流式请求模拟.mockReset()
+    流式请求模拟.mockResolvedValue({
       完整文本: '',
       工具调用列表: [{ id: 'call_search', 名称: 'search', 参数片段: '{}' }],
       已中断: false,
@@ -51,14 +54,14 @@ describe('超出最大轮次时的超轮次回调', () => {
     let { 结果 } = await 运行()
     expect(结果.结果).toBeNull()
     expect(结果.结束原因).toBe('超出最大轮次')
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(2)
+    expect(流式请求模拟).toHaveBeenCalledTimes(2)
   })
 
   it('回调返回合法结果时成功返回, 会话历史里有这次提交', async (): Promise<void> => {
     let { 结果, 事件列表 } = await 运行(async () => ({ 答案: 8 }))
     expect(结果.结果).toEqual({ 答案: 8 })
     expect(结果.结束原因).toBeUndefined()
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(2)
+    expect(流式请求模拟).toHaveBeenCalledTimes(2)
     expect(事件列表.some((事件) => 事件.类型 === '最终结果')).toBe(true)
     expect(
       事件列表.some((事件) => 事件.类型 === '工具调用开始' && 事件.id.startsWith('call_max_round_callback_')),

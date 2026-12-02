@@ -1,8 +1,6 @@
-import type { 智能体消息类型, 模型用量 } from '@lsby/ai-agent'
-import { 统计字符数 } from '@lsby/ai-agent'
-import { 校验并复制额外请求参数 } from '@lsby/ai-agent/internal'
+import type { 智能体消息类型 } from '@lsby/ai-agent'
+import { 校验并复制额外请求参数, 生成压缩摘要, 计算历史字符数 } from '@lsby/ai-call'
 import { sql } from 'kysely'
-import type OpenAI from 'openai'
 import { z } from 'zod'
 import { 创建事件组id, 记录交互日志 } from '../logger'
 import type { 模型语言包 } from '../model-language'
@@ -19,30 +17,10 @@ type 内部压缩参数 = {
   历史字符数?: number | undefined
 }
 
-function 计算历史字符数(消息列表: 智能体消息类型[]): number {
-  return 消息列表.reduce((总数, 消息) => 总数 + JSON.stringify(消息).length, 0)
-}
-
 function 判定失败原因(调用方信号: AbortSignal | undefined, 超时信号: AbortSignal | undefined): 失败原因 {
   if (调用方信号?.aborted === true) return '中断'
   if (超时信号?.aborted === true) return '超时'
   return '其他'
-}
-
-/** 等待任务完成, 但信号到点时立刻放弃等待(即使客户端不认信号), 避免压缩卡死。 */
-async function 带信号等待<T>(启动: () => Promise<T>, 信号: AbortSignal | undefined): Promise<T> {
-  if (信号 === undefined) return await 启动()
-  if (信号.aborted === true) throw 信号.reason
-  let 监听: (() => void) | undefined
-  let 中止 = new Promise<never>((_解决, 拒绝): void => {
-    监听 = (): void => 拒绝(信号.reason)
-    信号.addEventListener('abort', 监听, { once: true })
-  })
-  try {
-    return await Promise.race([启动(), 中止])
-  } finally {
-    if (监听 !== undefined) 信号.removeEventListener('abort', 监听)
-  }
 }
 
 export async function 执行压缩当前会话(
@@ -80,57 +58,44 @@ export async function 执行压缩当前会话(
         let 内容 = 'content' in 消息.消息 ? 消息.消息.content : null
         return { role: 消息.消息.role, content: 内容, message_id: 消息.id }
       })
-    let 要求 = 模型语言包.压缩要求(选项.目标字符数)
-    let 请求消息: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: 'system', content: 要求 },
-      { role: 'user', content: JSON.stringify(可摘要内容) },
-    ]
-    // 额外请求参数放在最前, 库自己管理的字段在它之后写入, 不会被覆盖
-    let 请求体: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
-      ...额外请求参数,
-      model: 选项.模型名称,
-      messages: 请求消息,
-      stream: false,
-    }
-    let 请求开始 = Date.now()
-    let 响应 = await 带信号等待(
-      async () =>
-        await 选项.openai客户端.chat.completions.create(
-          请求体,
-          请求信号 === undefined ? undefined : { signal: 请求信号 },
-        ),
-      请求信号,
-    )
-    let 摘要 = 响应.choices[0]?.message.content?.trim()
-    let 输入token数 = 响应.usage?.prompt_tokens
-    let 缓存命中token数 = 响应.usage?.prompt_tokens_details?.cached_tokens
-    let 输出token数 = 响应.usage?.completion_tokens
-    let 用量: 模型用量 = {
-      ...(typeof 输入token数 === 'number' ? { 输入token数 } : {}),
-      ...(typeof 缓存命中token数 === 'number' ? { 缓存命中token数 } : {}),
-      ...(typeof 输出token数 === 'number' ? { 输出token数 } : {}),
-    }
+    let 摘要结果 = await 生成压缩摘要({
+      openai客户端: 选项.openai客户端,
+      模型名称: 选项.模型名称,
+      可摘要内容,
+      压缩要求: 模型语言包.压缩要求(选项.目标字符数),
+      目标字符数: 选项.目标字符数,
+      额外请求参数,
+      中断信号: 请求信号,
+    })
+    let 请求记录 = 摘要结果.请求记录
     await 记录交互日志(
       数据库,
       {
         类型: '模型请求审计',
-        开始时间: new Date(请求开始),
-        耗时ms: Date.now() - 请求开始,
+        开始时间: 请求记录.请求开始,
+        耗时ms: 请求记录.耗时ms,
         内容: {
           用途: '会话压缩',
           记录: {
-            时间: new Date(请求开始).toISOString(),
-            发出字符数: 统计字符数(JSON.stringify(请求消息)),
-            返回字符数: 统计字符数(摘要 ?? ''),
-            ...(Object.keys(用量).length > 0 ? { 用量 } : {}),
+            时间: 请求记录.请求开始.toISOString(),
+            发出字符数: 请求记录.发出字符数,
+            返回字符数: 请求记录.返回字符数,
+            ...(Object.keys(请求记录.用量).length > 0 ? { 用量: 请求记录.用量 } : {}),
           },
         },
         上下文消息id: 当前会话.当前消息id,
       },
       事件组id,
     )
-    if (摘要 === undefined || 摘要 === '') throw new Error('摘要模型没有返回文本')
-    if (摘要.length > 选项.目标字符数) throw new Error('摘要超过目标字符数，原会话未变更')
+    if (摘要结果.成功 === false) {
+      switch (摘要结果.原因) {
+        case '空摘要':
+          throw new Error('摘要模型没有返回文本')
+        case '超过目标字符数':
+          throw new Error('摘要超过目标字符数，原会话未变更')
+      }
+    }
+    let 摘要 = 摘要结果.摘要
     let 派生会话 = await 控制器.创建当前压缩派生会话(摘要, 选项.标题)
     await 记录交互日志(
       数据库,
