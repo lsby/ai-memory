@@ -1,6 +1,6 @@
 {
   "name": "@lsby/ai-memory",
-  "version": "0.6.13",
+  "version": "0.7.0",
   "description": "A PGlite-backed memory extension for @lsby/ai-agent.",
   "keywords": [
     "ai",
