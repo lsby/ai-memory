@@ -121,7 +121,10 @@ function 去掉Scope(包名: string): string {
 
 export async function 扫描工作区包(根目录: string): Promise<包信息[]> {
   let packages目录 = path.join(根目录, 'packages')
-  let 条目列表 = await fs.readdir(packages目录, { withFileTypes: true })
+  // readdir 的返回顺序取决于文件系统，按目录名排序保证每次扫描结果一致
+  let 条目列表 = (await fs.readdir(packages目录, { withFileTypes: true })).sort(
+    (a, b) => a.name.localeCompare(b.name)
+  )
 
   let 原始清单列表: Array<{
     目录: string

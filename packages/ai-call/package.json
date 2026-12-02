@@ -1,6 +1,6 @@
 {
   "name": "@lsby/ai-call",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "Single-request primitives for OpenAI-compatible chat models: streaming, tool-call assembly, structured-output repair, usage and cache accounting.",
   "keywords": [
     "ai",
