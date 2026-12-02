@@ -339,7 +339,8 @@ async function 主流程(): Promise<void> {
 
   for (let 项 of 升级计划) {
     let tag名称 = `${项.包.名称}@${项.目标版本}`
-    let tag退出码 = await 执行命令继承输出('git', ['tag', tag名称], 根目录)
+    // 必须是附注 tag: git push --follow-tags 只推送附注 tag, 轻量 tag 会留在本地
+    let tag退出码 = await 执行命令继承输出('git', ['tag', '-a', tag名称, '-m', tag名称], 根目录)
     if (tag退出码 !== 0) {
       throw new Error(`创建 git tag ${tag名称} 失败`)
     }
