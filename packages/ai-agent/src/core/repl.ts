@@ -1,7 +1,7 @@
+import { 提取用户内容文字, 用户内容转为展示文字 } from '@lsby/ai-call'
 import * as fs from 'fs'
 import * as readline from 'node:readline/promises'
 import type { z } from 'zod'
-import { 提取用户内容文字, 用户内容转为展示文字 } from '../message/user-content'
 import type { REPL选项, 智能体事件, 智能体消息类型, 调试拦截钩子 } from '../types'
 import type { 智能体 } from './agent'
 

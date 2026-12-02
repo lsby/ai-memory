@@ -6,13 +6,22 @@ import { 会话控制器 } from './operations/conversation-controller'
 import { 校验历史只含文字, 校验命令是纯文字 } from './plain-text-guard'
 import type { 公开会话, 公开消息, 创建派生会话选项, 压缩当前会话选项, 查询会话列表选项 } from './types'
 
+/** 会话派生(压缩)时写在摘要消息上的溯源字段, 只在存储层使用, 不发给模型商 */
+let 会话溯源字段 = ['compressionSourceSessionId', 'compressionSourceMessageId']
+
 /** 为拥有 PGlite 存储的智能体提供公共会话 API，具体存储生命周期由子类负责。 */
 export abstract class 持久化会话智能体 extends 智能体 {
   declare protected readonly 模型语言包: 模型语言包
   private 会话控制器值: 会话控制器 | undefined
+  private 内部字段缓存: ReadonlySet<string> | undefined
 
   public constructor(选项: Omit<智能体选项, '模型语言包'> & { 模型语言包: 模型语言包 }) {
     super(选项)
+  }
+
+  protected override 消息内部字段(): ReadonlySet<string> {
+    this.内部字段缓存 ??= new Set([...super.消息内部字段(), ...会话溯源字段])
+    return this.内部字段缓存
   }
 
   /** 公开入口统一校验: 命令必须是字符串, 传入的消息历史里不能有多段内容的用户消息; 原样返回选项 */

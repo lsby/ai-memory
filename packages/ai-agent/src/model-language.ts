@@ -1,4 +1,4 @@
-import { 英文字段映射, 英文描述映射, 英文枚举值映射 } from './model-language-en-mappings'
+import { 英文字段映射, 英文枚举值映射 } from './model-language-en-mappings'
 
 export type 基础模型语言包 = {
   工具调用格式标题: () => string
@@ -110,6 +110,6 @@ export let 英文模型语言包: 基础模型语言包 = {
   提交结果格式错误: (错误, 名称): string =>
     `Submitted data does not match the expected format:\n${错误}\n\nFix it and call ${名称} again.`,
   模型字段名: (名称): string => 英文字段映射[名称] ?? 名称,
-  模型字段描述: (描述): string => 英文描述映射[描述] ?? 描述,
+  模型字段描述: (描述): string => 描述,
   模型枚举值: (值): string => 英文枚举值映射[值] ?? 值,
 }

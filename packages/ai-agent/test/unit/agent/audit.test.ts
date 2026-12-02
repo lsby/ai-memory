@@ -1,13 +1,14 @@
-import { 智能体, 统计字符数, type 智能体事件 } from '@lsby/ai-agent'
+import { 智能体, type 智能体事件 } from '@lsby/ai-agent'
+import { 统计字符数 } from '@lsby/ai-call'
 import OpenAI from 'openai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../src/core/stream-request', async (导入原模块) => {
-  let 原模块 = await 导入原模块<typeof import('../../../src/core/stream-request')>()
-  return { ...原模块, 流式请求AI: 流式请求AI模拟 }
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
 })
 
 function 创建选项(
@@ -35,8 +36,8 @@ function 创建选项(
 
 describe('模型字符与缓存审计', () => {
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
-    流式请求AI模拟.mockResolvedValue({ 完整文本: '{"回答":"中A"}', 工具调用列表: [], 已中断: false })
+    流式请求模拟.mockReset()
+    流式请求模拟.mockResolvedValue({ 完整文本: '{"回答":"中A"}', 工具调用列表: [], 已中断: false })
   })
 
   it('按 Unicode 字符计数，中英文和 emoji 都各算一个', (): void => {
@@ -78,13 +79,11 @@ describe('模型字符与缓存审计', () => {
   })
 
   it('提供商返回 token 用量时，字符数仍是真实字符数，token 记在 用量 里', async (): Promise<void> => {
-    流式请求AI模拟.mockResolvedValue({
+    流式请求模拟.mockResolvedValue({
       完整文本: '{"回答":"中A"}',
       工具调用列表: [],
       已中断: false,
-      输入token数: 23,
-      缓存命中token数: 10,
-      输出token数: 5,
+      用量: { 输入token数: 23, 缓存命中token数: 10, 输出token数: 5 },
     })
     let 智能体实例 = new 智能体({})
 
@@ -114,8 +113,8 @@ describe('模型字符与缓存审计', () => {
   })
 
   it('只返回部分 usage 字段时，用量 只带返回了的字段，汇总只累加带用量的记录', async (): Promise<void> => {
-    流式请求AI模拟
-      .mockResolvedValueOnce({ 完整文本: '{"回答":"中A"}', 工具调用列表: [], 已中断: false, 输出token数: 5 })
+    流式请求模拟
+      .mockResolvedValueOnce({ 完整文本: '{"回答":"中A"}', 工具调用列表: [], 已中断: false, 用量: { 输出token数: 5 } })
       .mockResolvedValueOnce({ 完整文本: '{"回答":"中A"}', 工具调用列表: [], 已中断: false })
     let 智能体实例 = new 智能体({})
 
@@ -131,7 +130,7 @@ describe('模型字符与缓存审计', () => {
   })
 
   it('同一轮工具循环的后续模型请求判定为复用已有对话', async (): Promise<void> => {
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({ 完整文本: '无效结构', 工具调用列表: [], 已中断: false })
       .mockResolvedValueOnce({ 完整文本: '{"回答":"完成","序号":2}', 工具调用列表: [], 已中断: false })
     let 智能体实例 = new 智能体({ 最大校验重试次数: 1 })

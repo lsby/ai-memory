@@ -3,7 +3,7 @@ import {
   英文模型语言包 as 英文基础模型语言包,
   type 基础模型语言包,
 } from '@lsby/ai-agent'
-import { 英文工具描述 } from './model-language-en-mappings'
+import { 英文工具描述, 记忆英文字段映射, 记忆英文描述映射, 记忆英文枚举值映射 } from './model-language-en-mappings'
 import { 生成中文默认记忆提示词, 生成英文默认记忆提示词 } from './prompt/default-memory-prompts'
 
 export type 记忆模型语言包 = 基础模型语言包 & {
@@ -208,6 +208,9 @@ export let 中文模型语言包: 记忆模型语言包 = {
 
 export let 英文模型语言包: 记忆模型语言包 = {
   ...英文基础模型语言包,
+  模型字段名: (名称): string => 记忆英文字段映射[名称] ?? 英文基础模型语言包.模型字段名(名称),
+  模型字段描述: (描述): string => 记忆英文描述映射[描述] ?? 英文基础模型语言包.模型字段描述(描述),
+  模型枚举值: (值): string => 记忆英文枚举值映射[值] ?? 英文基础模型语言包.模型枚举值(值),
   记忆工具描述: (名称, _默认描述): string => 英文工具描述[名称]?.() ?? `Use the ${名称} tool.`,
   默认记忆提示词: (启用工具名): string => 生成英文默认记忆提示词(启用工具名),
   当前零级记忆标题: (): string => '### Current level 0 memories (core rules)',

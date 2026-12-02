@@ -3,17 +3,20 @@ import OpenAI from 'openai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 describe('智能体', () => {
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
+    流式请求模拟.mockReset()
   })
 
   it('执行工具调用后继续请求并返回结构化结果', async (): Promise<void> => {
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [{ id: 'call_add', 名称: 'add', 参数片段: '{"a": 2, "b": 3}' }],
@@ -42,13 +45,13 @@ describe('智能体', () => {
     })
 
     expect(结果.结果).toEqual({ 答案: 5 })
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(2)
+    expect(流式请求模拟).toHaveBeenCalledTimes(2)
     expect(事件列表.some((事件) => 事件.类型 === '工具调用结果')).toBe(true)
     expect(结果.消息列表.some((消息) => 消息.role === 'tool' && 消息.content.includes('"值": 5'))).toBe(true)
   })
 
   it('在结构化文本不合法时请求模型修正', async (): Promise<void> => {
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({ 完整文本: '{"答案": "错误类型"}', 工具调用列表: [], 已中断: false })
       .mockResolvedValueOnce({ 完整文本: '{"答案": 42}', 工具调用列表: [], 已中断: false })
 
@@ -66,7 +69,7 @@ describe('智能体', () => {
     })
 
     expect(结果.结果).toEqual({ 答案: 42 })
-    expect(流式请求AI模拟).toHaveBeenCalledTimes(2)
+    expect(流式请求模拟).toHaveBeenCalledTimes(2)
     expect(事件列表.some((事件) => 事件.类型 === '校验失败')).toBe(true)
   })
 
@@ -86,7 +89,7 @@ describe('智能体', () => {
 
     expect(结果.结果).toBeNull()
     expect(结果.结束原因).toBe('中断')
-    expect(流式请求AI模拟).not.toHaveBeenCalled()
+    expect(流式请求模拟).not.toHaveBeenCalled()
   })
 
   it('仅暴露对话与推演，不保留解决问题兼容方法', (): void => {
@@ -121,7 +124,7 @@ describe('智能体', () => {
         模型名称: 'mock-model',
       }),
     ).rejects.toThrow('根节点必须是对象')
-    expect(流式请求AI模拟).not.toHaveBeenCalled()
+    expect(流式请求模拟).not.toHaveBeenCalled()
   })
 
   it('工具提示明确声明多个调用会按顺序而非并发执行', (): void => {
@@ -147,7 +150,7 @@ describe('智能体', () => {
   })
 
   it('轮次间延迟结束后移除中断监听器', async (): Promise<void> => {
-    流式请求AI模拟
+    流式请求模拟
       .mockResolvedValueOnce({
         完整文本: '',
         工具调用列表: [{ id: 'noop_call', 名称: 'noop', 参数片段: '{}' }],

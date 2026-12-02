@@ -1,10 +1,5 @@
-import {
-  智能体,
-  智能体用户内容片段Schema,
-  智能体用户消息Schema,
-  type 智能体事件,
-  type 智能体用户消息内容,
-} from '@lsby/ai-agent'
+import { 智能体, 智能体用户消息Schema, type 智能体事件 } from '@lsby/ai-agent'
+import { 用户内容片段Schema, type 用户消息内容 } from '@lsby/ai-call'
 import OpenAI from 'openai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -17,7 +12,7 @@ async function* 文本流(内容: string): AsyncGenerator<流块> {
 
 let 结果Schema = z.object({ 答案: z.number() })
 let 大图数据 = `data:image/png;base64,${'A'.repeat(20000)}`
-let 多段命令: 智能体用户消息内容 = [
+let 多段命令: 用户消息内容 = [
   { type: 'text', text: '看这张图' },
   { type: 'image_url', image_url: { url: 大图数据, detail: 'low' } },
   { type: 'text', text: '它是什么?' },
@@ -46,7 +41,7 @@ function 创建客户端(响应文本列表: string[]): {
 
 function 公共选项(
   客户端: OpenAI,
-  命令: 智能体用户消息内容,
+  命令: 用户消息内容,
   回调: (事件: 智能体事件) => Promise<void> = async (): Promise<void> => {},
 ): Parameters<智能体['对话']>[0] {
   return { 命令, 预期结果Schema: 结果Schema, 预期结果描述: '答案', 回调, openai客户端: 客户端, 模型名称: 'mock-model' }
@@ -149,9 +144,9 @@ describe('用户消息多段内容', () => {
 
 describe('多段内容 Schema', () => {
   it('接受合法的文字片段和图片片段', (): void => {
-    expect(智能体用户内容片段Schema.safeParse({ type: 'text', text: '你好' }).success).toBe(true)
+    expect(用户内容片段Schema.safeParse({ type: 'text', text: '你好' }).success).toBe(true)
     expect(
-      智能体用户内容片段Schema.safeParse({ type: 'image_url', image_url: { url: 'https://a/b.png', detail: 'high' } })
+      用户内容片段Schema.safeParse({ type: 'image_url', image_url: { url: 'https://a/b.png', detail: 'high' } })
         .success,
     ).toBe(true)
     expect(智能体用户消息Schema.safeParse({ role: 'user', content: 多段命令 }).success).toBe(true)
@@ -159,12 +154,12 @@ describe('多段内容 Schema', () => {
   })
 
   it('拒绝非法片段', (): void => {
-    expect(智能体用户内容片段Schema.safeParse({ type: 'text' }).success).toBe(false)
-    expect(智能体用户内容片段Schema.safeParse({ type: 'image_url', image_url: {} }).success).toBe(false)
-    expect(
-      智能体用户内容片段Schema.safeParse({ type: 'image_url', image_url: { url: 'x', detail: 'huge' } }).success,
-    ).toBe(false)
-    expect(智能体用户内容片段Schema.safeParse({ type: 'audio', audio: {} }).success).toBe(false)
+    expect(用户内容片段Schema.safeParse({ type: 'text' }).success).toBe(false)
+    expect(用户内容片段Schema.safeParse({ type: 'image_url', image_url: {} }).success).toBe(false)
+    expect(用户内容片段Schema.safeParse({ type: 'image_url', image_url: { url: 'x', detail: 'huge' } }).success).toBe(
+      false,
+    )
+    expect(用户内容片段Schema.safeParse({ type: 'audio', audio: {} }).success).toBe(false)
     expect(智能体用户消息Schema.safeParse({ role: 'user', content: [{ type: 'video' }] }).success).toBe(false)
   })
 

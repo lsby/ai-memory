@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: {
     alias: [
+      { find: '@lsby/ai-call', replacement: path.resolve(import.meta.dirname, '../ai-call/src/index.ts') },
       {
         find: '@lsby/ai-agent/internal',
         replacement: path.resolve(import.meta.dirname, '../ai-agent/src/internal.ts'),

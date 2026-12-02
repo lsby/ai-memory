@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:all": "pnpm --filter @lsby/ai-agent run build:all && pnpm --filter @lsby/ai-memory run build:all",
+    "build:all": "pnpm --filter @lsby/ai-call run build:all && pnpm --filter @lsby/ai-agent run build:all && pnpm --filter @lsby/ai-memory run build:all",
     "check:all": "pnpm run build:all && pnpm run check:format && pnpm run check:lint && pnpm run check:type",
     "check:format": "pnpm --recursive run check:format",
     "check:lint": "pnpm --recursive run check:lint",
@@ -12,8 +12,8 @@
     "prepare": "husky",
     "publish:npm": "tsx scripts/publish-npm.ts",
     "release": "tsx scripts/release.ts",
-    "test": "pnpm --filter @lsby/ai-agent run test && pnpm --filter @lsby/ai-memory run test",
-    "test:coverage": "pnpm --filter @lsby/ai-agent run test:coverage && pnpm --filter @lsby/ai-memory run test:coverage",
+    "test": "pnpm --filter @lsby/ai-call run test && pnpm --filter @lsby/ai-agent run test && pnpm --filter @lsby/ai-memory run test",
+    "test:coverage": "pnpm --filter @lsby/ai-call run test:coverage && pnpm --filter @lsby/ai-agent run test:coverage && pnpm --filter @lsby/ai-memory run test:coverage",
     "test:integration": "pnpm --recursive run test:integration"
   },
   "devDependencies": {

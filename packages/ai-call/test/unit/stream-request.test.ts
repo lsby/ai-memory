@@ -1,8 +1,6 @@
-import type { 智能体事件, 智能体消息类型 } from '@lsby/ai-agent'
+import { 工具调用引导前缀, 流式请求, type 流式请求事件, type 消息 } from '@lsby/ai-call'
 import OpenAI from 'openai'
 import { describe, expect, it, vi } from 'vitest'
-import { 工具调用引导前缀 } from '../../../src/constants'
-import { 流式请求AI } from '../../../src/core/stream-request'
 
 async function* 创建空流(): AsyncGenerator<{ choices: [] }> {
   yield { choices: [] }
@@ -31,10 +29,10 @@ async function* 创建工具调用流(
 }
 
 describe('模型请求序列化', () => {
-  it('不会把会话内部治理字段发送给模型提供商', async (): Promise<void> => {
+  it('不会把调用方声明的内部字段发送给模型提供商', async (): Promise<void> => {
     let 客户端 = new OpenAI({ apiKey: 'test' })
     let 创建请求模拟 = vi.spyOn(客户端.chat.completions, 'create').mockReturnValue(创建空流() as never)
-    let 消息列表: 智能体消息类型[] = [
+    let 消息列表: 消息[] = [
       { role: 'system', content: '系统提示' },
       {
         role: 'user',
@@ -46,7 +44,17 @@ describe('模型请求序列化', () => {
       { role: 'user', content: '纠正消息', isSystemCorrection: true },
     ]
 
-    await 流式请求AI(客户端, 'mock-model', 消息列表, [], async (): Promise<void> => {}, undefined)
+    await 流式请求({
+      openai客户端: 客户端,
+      模型名称: 'mock-model',
+      消息列表,
+      内部字段: new Set([
+        'isSystemInjection',
+        'isSystemCorrection',
+        'systemInjectionKind',
+        'systemInjectionFingerprint',
+      ]),
+    })
 
     let 请求配置 = 创建请求模拟.mock.calls[0]?.[0]
     if (请求配置 === undefined) throw new Error('模型请求未发出')
@@ -62,16 +70,12 @@ describe('模型请求序列化', () => {
     let 客户端 = new OpenAI({ apiKey: 'test' })
     let 创建请求模拟 = vi.spyOn(客户端.chat.completions, 'create').mockReturnValue(创建文本流('片段') as never)
 
-    let 结果 = await 流式请求AI(
-      客户端,
-      'mock-model',
-      [{ role: 'user', content: '请求' }],
-      [],
-      async (): Promise<void> => {},
-      undefined,
-      false,
-      true,
-    )
+    let 结果 = await 流式请求({
+      openai客户端: 客户端,
+      模型名称: 'mock-model',
+      消息列表: [{ role: 'user', content: '请求' }],
+      是否支持函数调用: false,
+    })
 
     let 请求配置 = 创建请求模拟.mock.calls[0]?.[0]
     if (请求配置 === undefined) throw new Error('模型请求未发出')
@@ -84,19 +88,16 @@ describe('模型请求序列化', () => {
     let 客户端 = new OpenAI({ apiKey: 'test' })
     let 创建请求模拟 = vi.spyOn(客户端.chat.completions, 'create').mockReturnValue(创建带用量的流() as never)
 
-    let 结果 = await 流式请求AI(
-      客户端,
-      'mock-model',
-      [{ role: 'user', content: '请求' }],
-      [],
-      async (): Promise<void> => {},
-      undefined,
-    )
+    let 结果 = await 流式请求({
+      openai客户端: 客户端,
+      模型名称: 'mock-model',
+      消息列表: [{ role: 'user', content: '请求' }],
+    })
 
     let 请求配置 = 创建请求模拟.mock.calls[0]?.[0]
     if (请求配置 === undefined) throw new Error('模型请求未发出')
     expect(请求配置.stream_options).toEqual({ include_usage: true })
-    expect(结果).toMatchObject({ 完整文本: '完成', 输入token数: 12, 输出token数: 3 })
+    expect(结果).toMatchObject({ 完整文本: '完成', 用量: { 输入token数: 12, 输出token数: 3 } })
   })
 
   it('工具调用参数分多块到达时依次发出参数片段事件并带上已累积参数', async (): Promise<void> => {
@@ -109,27 +110,16 @@ describe('模型请求序列化', () => {
         { index: 0, function: { arguments: '"}' } },
       ]) as never,
     )
-    let 事件列表: 智能体事件[] = []
+    let 事件列表: 流式请求事件[] = []
 
-    let 结果 = await 流式请求AI(
-      客户端,
-      'mock-model',
-      [{ role: 'user', content: '请求' }],
-      [],
-      async (事件): Promise<void> => {
+    let 结果 = await 流式请求({
+      openai客户端: 客户端,
+      模型名称: 'mock-model',
+      消息列表: [{ role: 'user', content: '请求' }],
+      回调: async (事件): Promise<void> => {
         事件列表.push(事件)
       },
-      undefined,
-      true,
-      true,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { id: 'req-1', 序号: 2, 前缀id: 'prefix-1' },
-    )
+    })
 
     let 参数事件 = 事件列表.filter((事件) => 事件.类型 === '工具调用参数片段')
     expect(参数事件).toEqual(
@@ -144,9 +134,6 @@ describe('模型请求序列化', () => {
         工具名称: '__submit_result__',
         片段,
         已累积参数,
-        模型请求id: 'req-1',
-        模型请求序号: 2,
-        前缀id: 'prefix-1',
       })),
     )
     expect(结果.工具调用列表).toEqual([{ id: 'call-1', 名称: '__submit_result__', 参数片段: '{"reply":"你好"}' }])
@@ -163,18 +150,16 @@ describe('模型请求序列化', () => {
         { index: 0, function: { arguments: '2}' } },
       ]) as never,
     )
-    let 事件列表: 智能体事件[] = []
+    let 事件列表: 流式请求事件[] = []
 
-    await 流式请求AI(
-      客户端,
-      'mock-model',
-      [{ role: 'user', content: '请求' }],
-      [],
-      async (事件): Promise<void> => {
+    await 流式请求({
+      openai客户端: 客户端,
+      模型名称: 'mock-model',
+      消息列表: [{ role: 'user', content: '请求' }],
+      回调: async (事件): Promise<void> => {
         事件列表.push(事件)
       },
-      undefined,
-    )
+    })
 
     let 摘要 = 事件列表.flatMap((事件) =>
       事件.类型 === '工具调用参数片段'
@@ -195,19 +180,17 @@ describe('模型请求序列化', () => {
     let 错误输出 = vi.spyOn(console, 'error').mockImplementation((): void => {})
     let 调用次数 = 0
 
-    let 结果 = await 流式请求AI(
-      客户端,
-      'mock-model',
-      [{ role: 'user', content: '请求' }],
-      [],
-      async (事件): Promise<void> => {
+    let 结果 = await 流式请求({
+      openai客户端: 客户端,
+      模型名称: 'mock-model',
+      消息列表: [{ role: 'user', content: '请求' }],
+      回调: async (事件): Promise<void> => {
         if (事件.类型 === '工具调用参数片段') {
           调用次数 += 1
           throw new Error('回调故障')
         }
       },
-      undefined,
-    )
+    })
 
     expect(调用次数).toBe(2)
     expect(结果.已中断).toBe(false)

@@ -2,9 +2,10 @@
 
 `@lsby/ai-memory` 是一个专为 AI 智能体设计的**类脑长期记忆与自演进系统**。
 
-本仓库是 pnpm monorepo，发布两个相互独立的包：
+本仓库是 pnpm monorepo，发布三个逐层依赖的包：
 
-- `@lsby/ai-agent`：轻量普通智能体，不安装 PGlite、ONNX、Transformers 或 QuickJS。
+- `@lsby/ai-call`：OpenAI 兼容模型的单次请求底座，负责流式请求、工具调用参数拼接、结构化输出提取与修复、用量和缓存命中统计、前缀指纹和压缩摘要。不含循环、重试、会话和存储。
+- `@lsby/ai-agent`：建立在 `@lsby/ai-call` 之上的轻量普通智能体，不安装 PGlite、ONNX、Transformers 或 QuickJS。
 - `@lsby/ai-memory`：建立在 `@lsby/ai-agent` 之上的完整记忆扩展。
 
 基于嵌入式 **PGlite + pgvector**，它在本地 Node.js 进程内即可完整运行，无需搭建任何外部数据库。它打破了传统智能体“聊完即忘”与“死板外挂 RAG”的局限，为智能体构建了一套具备**分层认知、线索联想、仿生遗忘与技能自演进**的完整心智系统。

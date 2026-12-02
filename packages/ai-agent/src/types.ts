@@ -1,3 +1,14 @@
+import {
+  函数消息Schema,
+  助手消息Schema,
+  工具消息Schema,
+  开发者消息Schema,
+  用户消息Schema,
+  系统消息Schema,
+  type 模型用量,
+  type 用户消息内容,
+  type 累积工具调用,
+} from '@lsby/ai-call'
 import type openai from 'openai'
 import { z } from 'zod'
 import type { 模型语言包 } from './model-language'
@@ -6,104 +17,38 @@ import type { 模型语言包 } from './model-language'
 // 事件类型 - 智能体通过回调推送给外部的所有事件
 // ============================================================
 
-export let 智能体系统消息Schema = z
-  .object({
-    role: z.literal('system'),
-    content: z.string(),
-    name: z.string().optional(),
-    /** 前缀指纹: 系统提示词全文与工具定义的 sha256, 仅供库内部校验, 发给模型时不携带 */
-    prefixFingerprint: z.string().optional(),
-    /** 持久化消息 ID，仅供库内部关联遥测，不发给模型商。 */
-    持久化消息id: z.string().optional(),
-  })
-  .passthrough()
+/**
+ * 智能体消息: ai-call 的基础消息加上智能体治理会话用的字段。
+ * 这些字段只在库内部使用, 发给模型时按 消息内部字段() 剔除。
+ */
+export let 智能体系统消息Schema = 系统消息Schema.extend({
+  /** 前缀指纹: 系统提示词全文与工具定义的 sha256, 仅供库内部校验, 发给模型时不携带 */
+  prefixFingerprint: z.string().optional(),
+  /** 持久化消息 ID，仅供库内部关联遥测，不发给模型商。 */
+  持久化消息id: z.string().optional(),
+})
 export type 智能体系统消息 = z.infer<typeof 智能体系统消息Schema>
 
-export let 智能体开发者消息Schema = z
-  .object({
-    role: z.literal('developer'),
-    content: z.string(),
-    name: z.string().optional(),
-    持久化消息id: z.string().optional(),
-  })
-  .passthrough()
+export let 智能体开发者消息Schema = 开发者消息Schema.extend({ 持久化消息id: z.string().optional() })
 export type 智能体开发者消息 = z.infer<typeof 智能体开发者消息Schema>
 
-/** 用户消息里的文字片段, 形态同 OpenAI 的 text 内容片段 */
-export let 智能体文字内容片段Schema = z.object({ type: z.literal('text'), text: z.string() }).passthrough()
-export type 智能体文字内容片段 = z.infer<typeof 智能体文字内容片段Schema>
-
-/** 用户消息里的图片片段, 形态同 OpenAI 的 image_url 内容片段; url 可以是网址或 data: URI */
-export let 智能体图片内容片段Schema = z
-  .object({
-    type: z.literal('image_url'),
-    image_url: z.object({ url: z.string(), detail: z.enum(['auto', 'low', 'high']).optional() }).passthrough(),
-  })
-  .passthrough()
-export type 智能体图片内容片段 = z.infer<typeof 智能体图片内容片段Schema>
-
-export let 智能体用户内容片段Schema = z.union([智能体文字内容片段Schema, 智能体图片内容片段Schema])
-export type 智能体用户内容片段 = z.infer<typeof 智能体用户内容片段Schema>
-
-/** 用户消息的内容: 纯文字, 或多段内容(文字+图片)。只有用户消息支持多段内容 */
-export let 智能体用户消息内容Schema = z.union([z.string(), z.array(智能体用户内容片段Schema)])
-export type 智能体用户消息内容 = z.infer<typeof 智能体用户消息内容Schema>
-
-export let 智能体用户消息Schema = z
-  .object({
-    role: z.literal('user'),
-    content: 智能体用户消息内容Schema,
-    name: z.string().optional(),
-    isSystemCorrection: z.boolean().optional(),
-    isSystemInjection: z.boolean().optional(),
-    /** 注入消息的类型。库自己使用 memory-state、recall-context、current-time, 调用方可传任意字符串 */
-    systemInjectionKind: z.string().optional(),
-    systemInjectionFingerprint: z.string().optional(),
-    持久化消息id: z.string().optional(),
-  })
-  .passthrough()
+export let 智能体用户消息Schema = 用户消息Schema.extend({
+  isSystemCorrection: z.boolean().optional(),
+  isSystemInjection: z.boolean().optional(),
+  /** 注入消息的类型。智能体自己使用 current-time, 子类和调用方可传任意字符串 */
+  systemInjectionKind: z.string().optional(),
+  systemInjectionFingerprint: z.string().optional(),
+  持久化消息id: z.string().optional(),
+})
 export type 智能体用户消息 = z.infer<typeof 智能体用户消息Schema>
 
-export let 智能体助手消息Schema = z
-  .object({
-    role: z.literal('assistant'),
-    content: z.string().nullable().optional(),
-    name: z.string().optional(),
-    tool_calls: z
-      .array(
-        z
-          .object({
-            id: z.string(),
-            type: z.literal('function'),
-            function: z.object({ name: z.string(), arguments: z.string() }).passthrough(),
-          })
-          .passthrough(),
-      )
-      .optional(),
-    function_call: z.object({ name: z.string(), arguments: z.string() }).passthrough().nullable().optional(),
-    持久化消息id: z.string().optional(),
-  })
-  .passthrough()
+export let 智能体助手消息Schema = 助手消息Schema.extend({ 持久化消息id: z.string().optional() })
 export type 智能体助手消息 = z.infer<typeof 智能体助手消息Schema>
 
-export let 智能体工具消息Schema = z
-  .object({
-    role: z.literal('tool'),
-    content: z.string(),
-    tool_call_id: z.string(),
-    持久化消息id: z.string().optional(),
-  })
-  .passthrough()
+export let 智能体工具消息Schema = 工具消息Schema.extend({ 持久化消息id: z.string().optional() })
 export type 智能体工具消息 = z.infer<typeof 智能体工具消息Schema>
 
-export let 智能体函数消息Schema = z
-  .object({
-    role: z.literal('function'),
-    content: z.string().nullable(),
-    name: z.string(),
-    持久化消息id: z.string().optional(),
-  })
-  .passthrough()
+export let 智能体函数消息Schema = 函数消息Schema.extend({ 持久化消息id: z.string().optional() })
 export type 智能体函数消息 = z.infer<typeof 智能体函数消息Schema>
 
 export let 智能体消息Schema = z.discriminatedUnion('role', [
@@ -200,9 +145,6 @@ export type 模型请求审计记录 = {
   /** 模型商返回 usage 时的真实 token 用量, 只含返回了的字段; 一个都没返回时没有这个字段 */
   用量?: 模型用量
 }
-
-/** 一次模型请求的真实 token 用量; 模型商没有返回的字段留空 */
-export type 模型用量 = { 输入token数?: number; 缓存命中token数?: number; 输出token数?: number }
 
 export type 智能体结束原因 = '中断' | '超出最大轮次' | '提取结构化数据失败' | '校验失败次数超出上限' | '前缀已变'
 
@@ -348,7 +290,7 @@ export type 智能体选项 = {
    */
   额外请求参数?: Record<string, unknown>
   /**
-   * 时区(IANA 名称, 如 Asia/Shanghai)。用于注入的 [当前时间: …] 和记忆状态里的"记录于…"。
+   * 时区(IANA 名称, 如 Asia/Shanghai)。用于注入的 [当前时间: …], 子类注入的内容也按它格式化时间。
    * 实例上设置默认值, 单次调用的 时区 优先。不传用服务器时区。
    */
   时区?: string
@@ -364,7 +306,7 @@ export type 内部注入消息 = 追加注入消息 & { 指纹?: string; 总是�
 
 export type 解决问题选项<T extends z.ZodType> = {
   /** 本轮用户命令: 纯文字, 或多段内容(文字+图片)。空字符串和空数组都表示没有命令 */
-  命令: 智能体用户消息内容
+  命令: 用户消息内容
   预期结果Schema: T
   预期结果描述: string
   回调: 智能体回调
@@ -393,11 +335,11 @@ export type 解决问题选项<T extends z.ZodType> = {
   频率惩罚?: number | undefined
   /** 调试拦截钩子：用于 REPL 等交互式调试场景 */
   调试Hook?: 调试拦截钩子 | undefined
-  /** 单次解决问题时追加的注入消息, 追加在本轮末尾。顺序: 记忆状态、召回、这里的注入(按传入顺序)、当前时间、用户命令 */
+  /** 单次解决问题时追加的注入消息, 追加在本轮末尾。顺序: 子类的内部注入、这里的注入(按传入顺序)、当前时间、用户命令 */
   追加注入消息?: 追加注入消息[] | undefined
   /**
    * 本轮临时消息: 只在这一回合发给模型的几段文字, 每段作为一条 user 消息, 放在本轮用户命令(命令为空时是本轮最后一条注入)之后, 回合内的每次请求(含工具调用循环)位置不变。
-   * 不进入返回的消息列表、新增上下文、存库内容、压缩和记忆提取的输入, 也不影响前缀判断; 下一回合不传就没有。
+   * 不进入返回的消息列表和新增上下文, 子类也不应把它持久化, 不影响前缀判断; 下一回合不传就没有。
    */
   本轮临时消息?: string[] | undefined
   /** 单次解决问题时追加的临时工具列表，不污染实例的工具列表 */
@@ -420,7 +362,7 @@ export type 超轮次回调参数 = {
   中断信号?: AbortSignal | undefined
 }
 
-/** 库内部在选项上附带的注入消息(记忆状态、召回), 先于调用方的 追加注入消息 追加。不对外导出 */
+/** 子类在选项上附带的注入消息, 先于调用方的 追加注入消息 追加。不对外导出 */
 export type 内部解决问题选项<T extends z.ZodType> = 解决问题选项<T> & { 内部注入消息?: 内部注入消息[] | undefined }
 
 /** 对话与推演共用的请求参数；实例负责管理对话历史。 */
@@ -461,13 +403,6 @@ export type REPL选项<T extends z.ZodType> = 解决问题选项<T> & {
   自动保存?: boolean
   拦截策略?: 拦截策略[]
 }
-
-// ============================================================
-// 内部类型
-// ============================================================
-
-/** 累积的 tool_call 信息 */
-export type 累积工具调用 = { id: string; 名称: string; 参数片段: string }
 
 // ============================================================
 // WebSocket 事件类型

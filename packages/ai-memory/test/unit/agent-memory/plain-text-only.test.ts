@@ -4,17 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { 使用共享PGlite } from '../../helpers/shared-pglite-fixture'
 
-let 流式请求AI模拟 = vi.hoisted(() => vi.fn())
+let 流式请求模拟 = vi.hoisted(() => vi.fn())
 
-vi.mock('../../../../ai-agent/src/core/stream-request', () => ({ 流式请求AI: 流式请求AI模拟 }))
+vi.mock('@lsby/ai-call', async (导入原模块) => {
+  let { 替换流式请求 } = await import('../../helpers/stream-request-mock')
+  return 替换流式请求(await 导入原模块<typeof import('@lsby/ai-call')>(), 流式请求模拟)
+})
 
 describe('记忆库只收纯文字', () => {
   let 夹具 = 使用共享PGlite()
   let 实例: 带记忆的智能体 | undefined
 
   beforeEach((): void => {
-    流式请求AI模拟.mockReset()
-    流式请求AI模拟.mockResolvedValue({ 完整文本: '{"轮次":1}', 工具调用列表: [], 已中断: false })
+    流式请求模拟.mockReset()
+    流式请求模拟.mockResolvedValue({ 完整文本: '{"轮次":1}', 工具调用列表: [], 已中断: false })
   })
 
   afterEach(async (): Promise<void> => {
@@ -62,7 +65,7 @@ describe('记忆库只收纯文字', () => {
     await expect(实例.对话(数组选项)).rejects.toThrow('暂不支持多段内容')
     await expect(实例.推演(数组选项)).rejects.toThrow('暂不支持多段内容')
     await expect(实例.执行回合({ ...数组选项, 消息历史: [] })).rejects.toThrow('暂不支持多段内容')
-    expect(流式请求AI模拟).not.toHaveBeenCalled()
+    expect(流式请求模拟).not.toHaveBeenCalled()
   })
 
   it('载入或传入带多段内容的用户消息历史时直接报错', async (): Promise<void> => {
@@ -71,6 +74,6 @@ describe('记忆库只收纯文字', () => {
 
     expect((): void => 实例?.载入对话历史(带图历史)).toThrow('暂不支持多段内容')
     await expect(实例.执行回合({ ...选项('x'), 消息历史: 带图历史 })).rejects.toThrow('暂不支持多段内容')
-    expect(流式请求AI模拟).not.toHaveBeenCalled()
+    expect(流式请求模拟).not.toHaveBeenCalled()
   })
 })

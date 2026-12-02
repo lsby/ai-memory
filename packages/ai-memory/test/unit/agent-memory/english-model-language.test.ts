@@ -1,4 +1,4 @@
-import { 英文模型语言包 } from '@lsby/ai-agent'
+import { 英文模型语言包 } from '@lsby/ai-memory'
 import { describe, expect, it } from 'vitest'
 
 describe('英文模型语言包', () => {
