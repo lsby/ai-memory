@@ -12,11 +12,9 @@ export {
   智能体系统消息Schema,
 } from './types'
 export type {
-  REPL选项,
   回合结果,
   对话选项,
   执行回合选项,
-  拦截策略,
   智能体事件,
   智能体函数消息,
   智能体助手消息,

@@ -1,0 +1,44 @@
+# 发布 NPM 包工作流 (OIDC Trusted Publishing，无需长期 NPM_TOKEN)
+#
+# 在 npmjs.com 各包设置 -> Trusted Publisher -> GitHub Actions 中配置：
+#   - Organization or user: lsby
+#   - Repository: ai-memory
+#   - Workflow filename: release-npm.yml
+#   - Environment name: (留空)
+
+name: 发布 NPM 包
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release-npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.5.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # OIDC Trusted Publishing 要求 npm >= 11.5.1
+      - name: 升级 npm 到最新版本
+        run: npm install -g npm@latest
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 检查并发布到 NPM
+        run: pnpm run publish:npm -- --yes --skip-git-check

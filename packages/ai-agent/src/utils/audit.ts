@@ -1,5 +1,4 @@
 import type { 模型用量 } from '@lsby/ai-call'
-import { randomUUID } from 'node:crypto'
 import type { 模型审计汇总, 模型请求审计记录 } from '../types'
 
 function 复制审计记录(记录: 模型请求审计记录): 模型请求审计记录 {
@@ -7,7 +6,7 @@ function 复制审计记录(记录: 模型请求审计记录): 模型请求审�
 }
 
 export class 模型审计器 {
-  private 当前会话标识: string = randomUUID()
+  private 当前会话标识: string = globalThis.crypto.randomUUID()
   private 当前会话已有模型请求: boolean = false
   private 记录列表: 模型请求审计记录[] = []
 
@@ -20,7 +19,7 @@ export class 模型审计器 {
   }
 
   public 切换会话(会话标识?: string, 已有模型请求: boolean = false): void {
-    this.当前会话标识 = 会话标识 ?? randomUUID()
+    this.当前会话标识 = 会话标识 ?? globalThis.crypto.randomUUID()
     this.当前会话已有模型请求 = 已有模型请求
   }
 
@@ -32,7 +31,7 @@ export class 模型审计器 {
     用量?: 模型用量,
   ): 模型请求审计记录 {
     let 记录: 模型请求审计记录 = {
-      id: randomUUID(),
+      id: globalThis.crypto.randomUUID(),
       会话标识: this.当前会话标识,
       请求序号: this.记录列表.length + 1,
       时间: new Date(),

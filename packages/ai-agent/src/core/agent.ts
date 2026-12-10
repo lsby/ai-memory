@@ -9,7 +9,6 @@ import {
   计算前缀指纹,
   type 模型用量,
 } from '@lsby/ai-call'
-import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import { 提交结果函数名, 智能体内部字段集合 } from '../constants'
@@ -19,7 +18,6 @@ import { 前缀是否一致, 构造前缀已变结果 } from '../message/prefix'
 import { 追加系统纠正消息 } from '../message/system-correction'
 import { 中文模型语言包, type 模型语言包 } from '../model-language'
 import type {
-  REPL选项,
   内部解决问题选项,
   回合结果,
   对话选项,
@@ -39,7 +37,6 @@ import { 复制消息列表, 提取可见消息, 智能体状态Schema } from '.
 import { 校验工具列表, 校验结果Schema } from '../utils/setup-validation'
 import { 校验时区 } from '../utils/timezone'
 import { 创建模型响应记录器, 创建模型请求回调 } from './model-request-events'
-import { 开启交互调试 as runRepl } from './repl'
 import { 以文本结果伪造提交并验证, 包装纯文本结果, 执行超轮次回调 } from './text-result-fallback'
 import { 处理工具调用并验证 } from './tool-call-flow'
 
@@ -336,7 +333,7 @@ export class 智能体 {
         内部字段: this.消息内部字段(),
       })
       let 本次请求消息起点 = 消息列表.length
-      let 模型请求上下文 = { id: randomUUID(), 序号: 总轮次, 前缀id: 前缀指纹 }
+      let 模型请求上下文 = { id: globalThis.crypto.randomUUID(), 序号: 总轮次, 前缀id: 前缀指纹 }
       let 请求标识 = { 模型请求id: 模型请求上下文.id, 模型请求序号: 模型请求上下文.序号, 前缀id: 模型请求上下文.前缀id }
       let 本次模型回调 = 创建模型请求回调(回调, 模型请求上下文)
       let 流式结果 = await 流式请求({
@@ -571,9 +568,5 @@ export class 智能体 {
     let 状态 = 智能体状态Schema.parse(JSON.parse(状态数据))
     this.载入对话历史(状态.消息历史, 状态.会话标识)
     return this.读取对话历史()
-  }
-
-  public async 开启交互调试<T extends z.ZodType>(选项: REPL选项<T>): Promise<void> {
-    await runRepl(this, 选项)
   }
 }

@@ -41,11 +41,14 @@ async function 主流程(): Promise<void> {
   let 原始参数 = process.argv.slice(2)
 
   let 跳过确认 = false
+  let 跳过Git检查 = process.env['CI'] === 'true' || process.env['GITHUB_ACTIONS'] === 'true'
   let 位置参数: string[] = []
 
   for (let 参数 of 原始参数) {
     if (参数 === '-y' || 参数 === '--yes') {
       跳过确认 = true
+    } else if (参数 === '--skip-git-check') {
+      跳过Git检查 = true
     } else if (参数 === '-h' || 参数 === '--help') {
       打印用法()
       return
@@ -61,12 +64,16 @@ async function 主流程(): Promise<void> {
     return
   }
 
-  console.log('正在检查 Git 工作区状态与远程同步情况...')
-  let git检查 = await 检查Git工作区干净与远程同步(根目录)
-  if (!git检查.成功) {
-    console.error(`错误：${git检查.错误信息}`)
-    process.exitCode = 1
-    return
+  if (!跳过Git检查) {
+    console.log('正在检查 Git 工作区状态与远程同步情况...')
+    let git检查 = await 检查Git工作区干净与远程同步(根目录)
+    if (!git检查.成功) {
+      console.error(`错误：${git检查.错误信息}`)
+      process.exitCode = 1
+      return
+    }
+  } else {
+    console.log('检测到 CI 环境或 --skip-git-check，跳过 Git 远程同步检查。')
   }
 
   let 所有包 = await 扫描工作区包(根目录)
