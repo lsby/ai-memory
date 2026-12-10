@@ -1,7 +1,6 @@
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { 同步记忆线索, 读取技能线索映射, 读取记忆线索映射 } from '../storage/clue-storage'
-import { 增量排版 } from '../tools/layout'
 import {
   更新记忆选项Schema,
   记忆等级,
@@ -89,7 +88,6 @@ export async function 更新记忆(上下文: 记忆操作上下文, id: string,
       新内容,
       新线索,
     )
-    await 增量排版(数据库查询器, 已校验id)
   }
   await 检查并降级一级记忆()
   await 检查并清理二级记忆()

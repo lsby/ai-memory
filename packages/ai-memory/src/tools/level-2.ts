@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { 同步记忆线索 } from '../storage/clue-storage'
 import { 内部带记忆的智能体配置, 记忆数据库, 记忆等级 } from '../types'
-import { 增量排版 } from './layout'
 
 type 二级记忆上下文 = {
   数据库查询器: Kysely<记忆数据库>
@@ -147,7 +146,6 @@ export function 添加二级记忆工具(上下文: 二级记忆上下文): 智�
             .execute()
         }
         await 同步记忆线索(上下文, id, 参数.内容, 参数.线索)
-        await 增量排版(数据库查询器, id)
 
         if (回调 !== undefined) {
           await 回调({

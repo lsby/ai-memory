@@ -23,8 +23,6 @@ export let 当前记忆表Schema = z.object({
   创建序号: z.number().optional(),
   最后访问序号: z.number().optional(),
   访问次数: z.number().optional(),
-  x: z.number().optional(),
-  y: z.number().optional(),
 })
 
 export type 当前记忆表 = z.infer<typeof 当前记忆表Schema>
@@ -310,7 +308,7 @@ export type 带记忆的智能体选项 = Omit<智能体选项, '模型语言包
      */
     二级记忆数量上限?: number
     /**
-     * 二级记忆衰减常数 k，默认 0.05。
+     * 二级记忆衰减常数 k，默认 0.002。
      * 控制每次信息冲刷对记忆保留指数的影响。
      */
     二级记忆衰减常数k?: number
@@ -435,7 +433,7 @@ export let 更新记忆选项Schema = z
   .refine((值) => Object.values(值).some((项) => 项 !== undefined), '至少提供一个需要更新的字段')
 export type 更新记忆选项 = z.infer<typeof 更新记忆选项Schema>
 
-/** 供应用读取的稳定记忆视图，不包含存储、向量和布局实现细节。 */
+/** 供应用读取的稳定记忆视图，不包含存储和向量实现细节。 */
 export type 公开记忆 = {
   id: string
   等级: 记忆等级
@@ -552,7 +550,7 @@ export type 查询交互日志选项 = {
 }
 
 export let 快照数据Schema = z.object({
-  格式版本: z.literal(4),
+  格式版本: z.literal(5),
   记忆列表: z.array(当前记忆表Schema),
   线索列表: z.array(当前线索表Schema),
   记忆线索关联列表: z.array(当前记忆线索关联表Schema),
@@ -645,7 +643,7 @@ export let 记忆智能体WebSocket事件Schema = z.union([
   z.object({ type: z.literal('log'), message: z.string() }),
   z.object({
     type: z.literal('search_hit'),
-    data: z.object({ nodes: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })) }),
+    data: z.object({ nodes: z.array(z.object({ id: z.string() })) }),
   }),
   z.object({ type: z.literal('search_link'), data: z.object({ source: z.string(), target: z.string() }) }),
   z.object({ type: z.literal('reply_chunk'), text: z.string() }),

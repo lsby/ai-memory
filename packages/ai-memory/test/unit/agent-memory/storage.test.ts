@@ -75,7 +75,7 @@ describe('文件存储生命周期', () => {
     }
   })
 
-  it('初始化数据库会创建 v15 行变更模型、消息向量列、强外键指针和关键索引', async (): Promise<void> => {
+  it('初始化数据库会创建 v16 行变更模型、消息向量列、强外键指针和关键索引', async (): Promise<void> => {
     let pglite = new PGlite({ extensions: { vector } })
     let 数据库查询器 = new Kysely<记忆数据库>({ dialect: new PGliteDialect({ pglite }) })
     try {
@@ -140,6 +140,11 @@ describe('文件存储生命周期', () => {
         ORDER BY column_name
       `.execute(数据库查询器)
 
+      let 坐标列 = await sql<{ column_name: string }>`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = '当前记忆表' AND column_name IN ('x', 'y', 'z')
+      `.execute(数据库查询器)
+      expect(坐标列.rows).toEqual([])
       expect(版本?.内核架构版本).toBe(记忆数据库架构版本)
       expect(指针).toEqual({ id: 1, 当前记忆提交id: null })
       expect(表结果.rows.map((记录) => 记录.table_name).sort()).toEqual(

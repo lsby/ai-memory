@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { 同步记忆线索, 清理孤立线索 } from '../storage/clue-storage'
 import { 内部带记忆的智能体配置, 记忆数据库, 记忆等级 } from '../types'
-import { 增量排版 } from './layout'
 
 type 零级记忆上下文 = {
   数据库查询器: Kysely<记忆数据库>
@@ -58,7 +57,6 @@ export function 添加零级记忆工具(上下文: 零级记忆上下文): 智�
             .execute()
         }
         await 同步记忆线索(上下文, id, 参数.内容, 参数.线索)
-        await 增量排版(数据库查询器, id)
 
         if (回调 !== undefined) {
           await 回调({ 类型: '流程信息', 内容: `[数据库更新] 成功新增零级记忆 (ID: ${id})` })

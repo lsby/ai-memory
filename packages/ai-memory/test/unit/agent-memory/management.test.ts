@@ -99,7 +99,7 @@ describe('记忆应用管理接口', () => {
     let 快照 = await 智能体实例.保存快照()
     let 快照数据 = 快照数据Schema.parse(JSON.parse(快照))
     expect(快照数据).toMatchObject({
-      格式版本: 4,
+      格式版本: 5,
       技能列表: [{ 名称: 'snapshot_tool' }],
     })
     expect(快照数据.线索列表.map((线索) => 线索.内容)).toContain('测试技能')

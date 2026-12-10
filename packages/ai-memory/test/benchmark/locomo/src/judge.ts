@@ -6,6 +6,7 @@ export interface LocomoJudgeOptions {
   baseURL: string
   apiKey: string
   judgeModelName?: string
+  client?: OpenAI
 }
 
 let judgeOutputSchema = z.object({
@@ -51,10 +52,12 @@ export class LocomoJudge {
   private modelName: string
 
   public constructor(options: LocomoJudgeOptions) {
-    this.openai = new OpenAI({
-      baseURL: options.baseURL,
-      apiKey: options.apiKey,
-    })
+    this.openai =
+      options.client ??
+      new OpenAI({
+        baseURL: options.baseURL,
+        apiKey: options.apiKey,
+      })
     this.modelName = options.judgeModelName ?? 'gpt-oss-20b'
   }
 
@@ -99,91 +102,56 @@ export class LocomoJudge {
       `Generated Answer: ${cleanPred}`,
     ].join('\n')
 
+    let rawContent: string
     try {
       let response = await this.openai.chat.completions.create({
         model: this.modelName,
         messages: [{ role: 'user', content: prompt }],
         temperature: 0,
       })
-
-      let choice = response.choices[0]
-      let msg = choice?.message
-      let rawContent = msg?.content ?? ''
+      let msg = response.choices[0]?.message
+      rawContent = msg?.content ?? ''
       // 部分 reasoning 模型可能在 content 为空时将结果放在 reasoning 字段
       if (rawContent.trim() === '' && typeof (msg as any)?.reasoning === 'string') {
         rawContent = String((msg as any).reasoning)
       }
-
-      // 从文本中提取 JSON
-      let match = /\{[\s\S]*"label"[\s\S]*\}/.exec(rawContent)
-      if (match !== null) {
-        let parsed = judgeOutputSchema.safeParse(JSON.parse(match[0]))
-        if (parsed.success) {
-          return {
-            questionIndex: qaResult.questionIndex,
-            category: qaResult.category,
-            question: qaResult.question,
-            goldAnswer: qaResult.goldAnswer,
-            predictedAnswer: cleanPred,
-            reasoning: parsed.data.reasoning,
-            isCorrect: parsed.data.label === 'CORRECT',
-          }
-        }
-      }
-
-      // 如果模型直接回答了 CORRECT / WRONG
-      let upper = rawContent.toUpperCase()
-      if (upper.includes('CORRECT') && upper.includes('WRONG') === false) {
-        return {
-          questionIndex: qaResult.questionIndex,
-          category: qaResult.category,
-          question: qaResult.question,
-          goldAnswer: qaResult.goldAnswer,
-          predictedAnswer: cleanPred,
-          reasoning: rawContent.slice(0, 100),
-          isCorrect: true,
-        }
-      }
     } catch (err: unknown) {
       let msg = err instanceof Error ? err.message : String(err)
-      console.warn(`[Judge] LLM error for question ${String(qaResult.questionIndex)}: ${msg}`)
+      throw new Error(`[Judge] question ${String(qaResult.questionIndex)}: ${msg}`, { cause: err })
     }
 
-    // 备用语义/线索匹配兜底
-    let normPred = cleanPred.toLowerCase().trim()
-    let normGold = qaResult.goldAnswer.toLowerCase().trim()
+    let text = rawContent.trim()
+    if (text.startsWith('```')) {
+      text = text
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```\s*$/, '')
+        .trim()
+    }
 
-    if (isAdversarialOrEmpty === true) {
-      let negativeKeywords = [
-        'not mention',
-        'no mention',
-        'no record',
-        'unknown',
-        'never',
-        'unclear',
-        'did not',
-        'does not state',
-        'no information',
-      ]
-      let isNegativeMatched = negativeKeywords.some((k) => normPred.includes(k))
-      if (isNegativeMatched === true) {
-        return {
-          questionIndex: qaResult.questionIndex,
-          category: qaResult.category,
-          question: qaResult.question,
-          goldAnswer: qaResult.goldAnswer,
-          predictedAnswer: cleanPred,
-          reasoning: 'Fallback: correctly identified that the topic was not mentioned.',
-          isCorrect: true,
-        }
+    let reasoning: string
+    let isCorrect: boolean
+    if (text.startsWith('{')) {
+      let json: unknown
+      try {
+        json = JSON.parse(text)
+      } catch (err: unknown) {
+        throw new Error(`[Judge] invalid JSON for question ${String(qaResult.questionIndex)}`, { cause: err })
       }
+      let parsed = judgeOutputSchema.safeParse(json)
+      if (parsed.success === false) {
+        throw new Error(`[Judge] invalid verdict for question ${String(qaResult.questionIndex)}`)
+      }
+      reasoning = parsed.data.reasoning
+      isCorrect = parsed.data.label === 'CORRECT'
+    } else {
+      // 文本判决必须以完整标签结束，避免将 INCORRECT 误判为 CORRECT。
+      let match = /\b(CORRECT|INCORRECT|WRONG)\b[.!]?\s*$/i.exec(text)
+      if (match === null || match[1] === undefined) {
+        throw new Error(`[Judge] invalid verdict for question ${String(qaResult.questionIndex)}`)
+      }
+      reasoning = text.slice(0, 100)
+      isCorrect = match[1].toUpperCase() === 'CORRECT'
     }
-    let goldTokens = normGold.split(/[\s,]+/).filter((t) => t.length > 2)
-    let matchCount = goldTokens.filter((token) => normPred.includes(token)).length
-    let isMatch =
-      normPred.includes(normGold) ||
-      normGold.includes(normPred) ||
-      (goldTokens.length > 0 && matchCount >= Math.ceil(goldTokens.length * 0.5))
 
     return {
       questionIndex: qaResult.questionIndex,
@@ -191,8 +159,8 @@ export class LocomoJudge {
       question: qaResult.question,
       goldAnswer: qaResult.goldAnswer,
       predictedAnswer: cleanPred,
-      reasoning: 'Keyword overlap fallback matching',
-      isCorrect: isMatch,
+      reasoning,
+      isCorrect,
     }
   }
 

@@ -43,7 +43,7 @@ describe('带记忆的智能体的本地记忆', () => {
 
     let 快照 = await 智能体实例.保存快照()
     let 快照数据 = 快照数据Schema.parse(JSON.parse(快照))
-    expect(快照数据.格式版本).toBe(4)
+    expect(快照数据.格式版本).toBe(5)
     expect(快照数据.记忆列表.map((记忆) => 记忆.内容)).toEqual(['第一条本地记忆', '第二条本地记忆'])
     expect(快照数据.线索列表.map((线索) => 线索.内容).sort()).toEqual(['本地', '第一条', '第二条'])
     let 消息历史: 智能体消息类型[] = [{ role: 'user', content: '请记住这些内容' }]

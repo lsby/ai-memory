@@ -38,6 +38,9 @@
     "dist"
   ],
   "scripts": {
+    "benchmark:decay": "tsx test/benchmark/decay/index.ts",
+    "benchmark:decay-ai": "tsx test/benchmark/decay-ai/index.ts",
+    "benchmark:decay-ai-long": "tsx test/benchmark/decay-ai/long.ts",
     "benchmark:growth": "tsx test/benchmark/growth/index.ts",
     "benchmark:locomo": "tsx test/benchmark/locomo/index.ts",
     "build:all": "pnpm run build:cjs && pnpm run build:esm",
@@ -60,7 +63,6 @@
     "@lsby/ai-agent": "workspace:^",
     "@lsby/ai-call": "workspace:^",
     "ajv": "^8.17.1",
-    "d3": "^7.9.0",
     "jsonrepair": "^3.13.1",
     "kysely": "^0.29.2",
     "openai": "^5.23.2",
@@ -73,7 +75,6 @@
     "@ianvs/prettier-plugin-sort-imports": "^4.7.0",
     "@lsby/eslint-config": "^0.5.6",
     "@lsby/eslint-plugin": "^0.2.1",
-    "@types/d3": "^7.4.3",
     "@types/eslint": "^9.6.1",
     "@types/node": "^22.13.14",
     "@types/proper-lockfile": "^4.1.4",

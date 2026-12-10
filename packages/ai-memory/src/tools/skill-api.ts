@@ -60,7 +60,13 @@ export async function 创建技能核心(
 
     let 测试输出: string
     try {
-      测试输出 = await 在沙盒中执行技能(参数.代码, 参数.测试参数_json, undefined, undefined, 配置.模型语言包)
+      测试输出 = await 在沙盒中执行技能(
+        参数.代码,
+        参数.测试参数_json,
+        加载结果.技能.参数Schema,
+        加载结果.技能.返回值Schema,
+        配置.模型语言包,
+      )
     } catch (测试错误: unknown) {
       return {
         结果: '失败',
@@ -185,7 +191,13 @@ export async function 更新技能核心(
 
     let 测试输出: string
     try {
-      测试输出 = await 在沙盒中执行技能(参数.新代码, 参数.测试参数_json, undefined, undefined, 配置.模型语言包)
+      测试输出 = await 在沙盒中执行技能(
+        参数.新代码,
+        参数.测试参数_json,
+        加载结果.技能.参数Schema,
+        加载结果.技能.返回值Schema,
+        配置.模型语言包,
+      )
     } catch (测试错误: unknown) {
       return {
         结果: '失败',

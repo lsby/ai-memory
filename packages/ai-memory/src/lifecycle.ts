@@ -4,7 +4,6 @@ import { sql } from 'kysely'
 import { randomUUID } from 'node:crypto'
 import { 同步记忆线索, 清理孤立线索, 读取记忆线索映射 } from './storage/clue-storage'
 import { 确保在事务中执行 } from './tools/common'
-import { 增量排版 } from './tools/layout'
 import {
   记忆等级,
   type 内部带记忆的智能体配置,
@@ -192,7 +191,6 @@ export async function 批量注入记忆(上下文: 记忆操作上下文, 记�
         项.内容,
         项.线索,
       )
-      await 增量排版(trx, id)
       if (回调 !== undefined) {
         await 回调({ 类型: '流程信息', 内容: `[记忆线索网络更新] 已写入记忆 ${id} 及其联想线索` })
       }

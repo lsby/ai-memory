@@ -9,7 +9,7 @@ async function 读取快照(数据库查询器: Kysely<记忆数据库>): Promis
   let 记忆线索关联列表 = await 数据库查询器.selectFrom('当前记忆线索关联表').selectAll().execute()
   let 技能列表 = await 数据库查询器.selectFrom('当前技能表').selectAll().execute()
   let 技能线索关联列表 = await 数据库查询器.selectFrom('当前技能线索关联表').selectAll().execute()
-  return { 格式版本: 4, 记忆列表, 线索列表, 记忆线索关联列表, 技能列表, 技能线索关联列表 }
+  return { 格式版本: 5, 记忆列表, 线索列表, 记忆线索关联列表, 技能列表, 技能线索关联列表 }
 }
 
 export async function 保存快照(数据库查询器: Kysely<记忆数据库>): Promise<string> {

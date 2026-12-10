@@ -5,7 +5,7 @@ import { 记忆数据库 } from '../types'
 import { 确保在事务中执行 } from './common'
 import { 初始化不可变约束 } from './db-immutable-schema'
 
-export let 记忆数据库架构版本 = 15
+export let 记忆数据库架构版本 = 16
 
 /**
  * 在指定 schema 里建表（默认 public，和旧版本的数据布局一致）。
@@ -28,10 +28,10 @@ async function 在事务中初始化数据库(数据库查询器: Kysely<记忆�
       AND table_name IN ('记忆元数据表', '系统版本表', '记忆表', '当前记忆表', '记忆提交表')
   `.execute(数据库查询器)
   let 现有表 = new Set(现有表结果.rows.map((记录) => 记录.table_name))
-  if (现有表.has('记忆元数据表')) throw new Error('检测到旧版记忆数据库；v15 不支持自动迁移，请使用全新 schema')
+  if (现有表.has('记忆元数据表')) throw new Error('检测到旧版记忆数据库；v16 不支持自动迁移，请使用全新 schema')
   let 全新数据库 = 现有表.has('系统版本表') === false
   if (全新数据库 && (现有表.has('记忆表') || 现有表.has('当前记忆表') || 现有表.has('记忆提交表'))) {
-    throw new Error('检测到没有系统版本的记忆数据表，拒绝将其当作全新 v15 数据库')
+    throw new Error('检测到没有系统版本的记忆数据表，拒绝将其当作全新 v16 数据库')
   }
   if (全新数据库 === false) {
     let 版本结果 = await sql<{ 内核架构版本: number }>`
@@ -94,9 +94,7 @@ async function 在事务中初始化数据库(数据库查询器: Kysely<记忆�
             创建时间 TIMESTAMPTZ NOT NULL,
             创建序号 SERIAL,
             最后访问序号 INTEGER NOT NULL DEFAULT 0,
-            访问次数 INTEGER NOT NULL DEFAULT 0,
-            x DOUBLE PRECISION NOT NULL DEFAULT 0,
-            y DOUBLE PRECISION NOT NULL DEFAULT 0
+            访问次数 INTEGER NOT NULL DEFAULT 0
           )
         `)
 

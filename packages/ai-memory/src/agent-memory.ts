@@ -51,7 +51,6 @@ import {
 } from './storage/snapshot'
 import { 新向量缓存, type 向量缓存 } from './storage/vector-cache'
 import { 初始化数据库 } from './tools/db-schema'
-import { 全局排版 as 外部全局排版 } from './tools/layout'
 import {
   批量注入记忆项Schema,
   type 交互日志事件,
@@ -518,10 +517,6 @@ export class 带记忆的智能体 extends 持久化会话智能体 {
     if (状态.当前会话id === null) this.重置对话()
     else await this.会话控制器().恢复导入会话(状态.当前会话id)
     return this.读取对话历史()
-  }
-
-  public async 整理布局(事件组id?: string): Promise<void> {
-    await this.执行无向量记忆变更任务('整理布局', async (trx) => await 外部全局排版(trx), 事件组id)
   }
 
   public async 创建技能(
