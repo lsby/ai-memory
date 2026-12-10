@@ -1,6 +1,6 @@
 {
   "name": "@lsby/ai-agent",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A lightweight TypeScript agent library for OpenAI-compatible models.",
   "keywords": [
     "ai",
