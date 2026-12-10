@@ -42,4 +42,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: 检查并发布到 NPM
-        run: pnpm run publish:npm -- --yes --skip-git-check
+        run: pnpm run publish:npm --yes --skip-git-check
