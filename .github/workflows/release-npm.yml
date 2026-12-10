@@ -12,6 +12,7 @@ on:
   push:
     tags:
       - 'v*'
+      - '@lsby/*'
   workflow_dispatch:
 
 permissions:
